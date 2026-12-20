@@ -11,31 +11,73 @@ const wrap = document.getElementById('wrap');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 40);
 
-const hemi = new THREE.HemisphereLight(0xdce8ff, 0x121821, 1.15);
+/* إضاءة استوديو ناعمة */
+const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x0b1017, 0.35);
 scene.add(hemi);
-const key = new THREE.DirectionalLight(0xffffff, 2.0);
-key.position.set(2.4, 4.2, 3.2);
+const key = new THREE.DirectionalLight(0xfff4e6, 3.0);
+key.position.set(2.2, 4.6, 2.6);
 scene.add(key);
-const fill = new THREE.DirectionalLight(0xa9c7ff, 0.9);
-fill.position.set(-3, 2, 1.6);
+const fill = new THREE.DirectionalLight(0x9dc0ff, 0.35);
+fill.position.set(-3.2, 1.8, 2.2);
 scene.add(fill);
-const rim = new THREE.DirectionalLight(0xc8f751, 0.85);
-rim.position.set(-1.4, 2.4, -3.4);
+const rim = new THREE.DirectionalLight(0xc8f751, 2.2);
+rim.position.set(-1.6, 2.6, -3.6);
 scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x6fb7ff, 1.1);
+rim2.position.set(2.4, 1.6, -3.0);
+scene.add(rim2);
 
-/* أرضية + ظل ناعم */
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(1.05, 48),
-  new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = 0.002;
-ground.scale.set(1, 1, 0.62);
-scene.add(ground);
+/* بيئة ناعمة (IBL) من تدرّج لوني — من غير أي ملف خارجي */
+(function buildEnv() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 64);
+  grd.addColorStop(0, '#7f8ea3');
+  grd.addColorStop(0.45, '#3d4956');
+  grd.addColorStop(0.62, '#20262e');
+  grd.addColorStop(1, '#0a0e13');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath(); g.ellipse(46, 14, 16, 10, 0, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(tex).texture;
+  pmrem.dispose();
+  tex.dispose();
+})();
+
+/* ظل ناعم تحت الجسم */
+(function groundShadow() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grd.addColorStop(0, 'rgba(0,0,0,0.85)');
+  grd.addColorStop(0.45, 'rgba(0,0,0,0.42)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 1.7),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0.002;
+  ground.scale.set(1, 1.25, 1);
+  ground.renderOrder = -1;
+  scene.add(ground);
+})();
 
 const fig = buildFigure();
 const turntable = new THREE.Group();
