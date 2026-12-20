@@ -250,7 +250,8 @@ function tick() {
   turntable.rotation.y = state.rotY;
 
   // كاميرا: ترتفع لفوق لما الشيت يفتح
-  camera.position.set(0, 1.12 + state.tilt, camDist);
+  const zoom = (currentEx && EX[currentEx] && EX[currentEx].zoom) || 1;
+  camera.position.set(0, 1.12 + state.tilt, camDist * zoom);
   camera.lookAt(0, 1.04, 0);
 
   if (frozen !== null && currentEx) {
