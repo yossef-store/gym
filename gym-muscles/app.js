@@ -32,6 +32,7 @@ function renderChips() {
 /* ---------------- view toggle ---------------- */
 function setView(v) {
   view = v;
+  if (selected && MUSCLES[selected] && MUSCLES[selected].view !== v) selected = null;
   figFront.hidden = v !== 'front';
   figBack.hidden = v !== 'back';
   document.querySelectorAll('.seg button').forEach(b => {
@@ -51,10 +52,8 @@ function paintSelected() {
     const m = MUSCLES[selected];
     picked.innerHTML = `${m.ar} <span style="opacity:.5">·</span> ${m.en}`;
     picked.hidden = false;
-    hint.textContent = 'دوس تاني على العضلة تفتح التمارين';
   } else {
     picked.hidden = true;
-    hint.textContent = 'دوس على أي عضلة في الجسم';
   }
 }
 
