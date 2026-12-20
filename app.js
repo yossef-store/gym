@@ -242,7 +242,7 @@ async function deletePhoto(id) {
    المفتاح بيتحفظ على تلفونه بس (localStorage)، ومش في الكود
    ولا في الريبو. من غير مفتاح، الصورة بتتحفظ عادي بدون تحليل.
    ============================================================ */
-const AI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const AI_MODELS = ['gemini-3.8-flash', 'gemini-helium', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
 const AI_PROMPT = [
   'حلّل صورة الأكل دي وقدّر المكوّنات والسعرات.',
   'رد بـJSON فقط، بدون أي كلام تاني وبدون علامات ```.',
