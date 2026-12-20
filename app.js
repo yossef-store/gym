@@ -129,7 +129,7 @@ async function handlePickedPhoto(input) {
   save();
   render();
   toast('الصورة اتحفظت · ' + entry.t);
-  if (aiReady()) runAnalysis(id, blob);
+  aiAnalyzeGated(id, blob);
 }
 
 async function paintPhotos() {
@@ -180,7 +180,7 @@ function openPhotoSheet() {
     '<button class="btn ghost block" data-action="gal">من معرض الصور</button>' +
     (aiReady()
       ? '<p class="sub" style="margin-top:14px">تحليل الـAI شغال ✓ — الصورة هتتحلل وتتسجل في يومك.</p>'
-      : '<p class="sub" style="margin-top:14px">تحليل الـAI مش مفعّل. ' +
+      : '<p class="sub" style="margin-top:14px">' + (aiState() === 'wait' ? 'تحليل الـAI لسه مش متفعّل — بيتظبط على السيرفر. ' : 'تحليل الـAI مش مفعّل. ') +
         '<button class="link" data-action="open-ai" style="color:var(--acc);font-weight:700">حط مفتاح مجاني</button>' +
         ' وكل صورة تتقرا لوحدها.</p>') +
     (today.length ? '<p class="sub" style="margin-top:8px">صور النهاردة: ' + today.length + ' صورة</p>' : '') +
@@ -257,8 +257,30 @@ function aiKey() { return ((S.ai && S.ai.key) || '').trim(); }
 /* البروكسي بتاعنا (Cloudflare Worker): المفتاح على السيرفر، مش في الكود
    ولا على التليفون. لو المستخدم حط مفتاحه بنفسه، بنستخدمه هو ونتجاهل البروكسي. */
 const AI_PROXY = 'https://gym-ai.yossefgg6688.workers.dev';
+const AI_APP_KEY = 'gym-8f3q-t7zk-2m9v';
 function aiProxy() { return /^https:\/\/[^\s]+$/.test(AI_PROXY) ? AI_PROXY : ''; }
-function aiReady() { return aiKey().length > 10 || !!aiProxy(); }
+
+/* حالة السيرفر: بنسأله مرة عند الفتح عشان الشاشة متوعدش بحاجة
+   السيرفر لسه مش قادر يعملها (المفتاح مش متظبط مثلاً). */
+let aiServer = { ready: false, checked: false };
+async function checkAiServer() {
+  if (!aiProxy()) { aiServer = { ready: false, checked: true }; return; }
+  const before = aiReady();
+  try {
+    const res = await fetch(aiProxy() + '/status', { cache: 'no-store' });
+    const json = await res.json();
+    aiServer = { ready: !!(json && json.ready), checked: true };
+  } catch (e) {
+    aiServer = { ready: false, checked: true };
+  }
+  if (aiReady() !== before) render();
+}
+function aiState() {
+  if (aiKey().length > 10) return 'user';
+  if (!aiProxy()) return 'off';
+  return aiServer.ready ? 'server' : 'wait';
+}
+function aiReady() { const st = aiState(); return st === 'user' || st === 'server'; }
 
 function parseJsonLoose(text) {
   if (!text) return null;
@@ -326,9 +348,11 @@ function aiReplyText(mode, json) {
   return cand.content.parts.map((part) => part.text || '').join('');
 }
 
-function proxyErrorText(status) {
+function proxyErrorText(status, code) {
   if (status === 413) return 'الصورة كبيرة على التحليل. جرّب صورة تانية.';
-  if (status === 429) return 'التحليل وصل حده النهاردة. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
+  if (status === 429) return code === 'daily_cap'
+    ? 'التحليل وصل حده النهاردة على التطبيق كله. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.'
+    : 'وصلت حد التحليل النهاردة. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
   if (status === 503) return 'التحليل مش متظبط على السيرفر لسه.';
   if (status === 400) return 'الصورة مش واضحة للموديل. جرّب صورة تانية.';
   if (status === 401 || status === 403) return 'السيرفر مش قادر يدخل على جوجل دلوقتي.';
@@ -343,7 +367,7 @@ async function aiAnalyzeProxy(data) {
   try {
     res = await fetch(aiProxy(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-App-Key': AI_APP_KEY },
       body: JSON.stringify({ image: data })
     });
   } catch (netErr) {
@@ -352,7 +376,9 @@ async function aiAnalyzeProxy(data) {
     throw e;
   }
   if (!res.ok) {
-    const e = new Error(proxyErrorText(res.status));
+    let code = '';
+    try { const errJson = await res.json(); code = (errJson && errJson.error) || ''; } catch (e2) {}
+    const e = new Error(proxyErrorText(res.status, code));
     e.status = res.status;
     throw e;
   }
@@ -450,6 +476,24 @@ function addPhotoMeal(entry, day) {
   entry.foodUid = uid;
 }
 
+/* أول مرة بس: إفصاح واضح إن الصورة بتروح لجوجل، وبعد موافقة صريحة */
+function openConsentSheet(id) {
+  openSheet(
+    '<h3>قبل ما نحلل الصورة</h3>' +
+    '<p class="sub">الصورة بتتبعت لجوجل (Gemini) عشان يقرا الأكل والسعرات. على الخطة المجانية، جوجل ممكن تستخدم الصور دي لتحسين منتجاتها.</p>' +
+    '<p class="note" style="margin:-4px 0 14px">لو مش موافق، الصورة بتتحفظ عادي في يومك من غير تحليل.</p>' +
+    '<button class="btn primary block" data-action="ai-consent-ok" data-id="' + esc(id) + '">موافق، حلّل الصورة</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">مش دلوقت</button>'
+  );
+}
+
+function aiAnalyzeGated(id, blob) {
+  if (!aiReady()) return;
+  if (!(S.ai && S.ai.consent)) { openConsentSheet(id); return; }
+  runAnalysis(id, blob);
+}
+
 async function runAnalysis(id, blob) {
   const found = findPhoto(id);
   const entry = found.entry;
@@ -491,9 +535,11 @@ function openAiSheet() {
   const key = aiKey();
   openSheet(
     '<h3>تحليل الأكل بالـAI</h3>' +
-    '<p class="sub">' + (aiProxy()
+    '<p class="sub">' + (aiReady()
       ? 'التحليل شغال من غير أي مفتاح. الصورة بتروح لسيرفرنا الصغير، وهو بيكلم جوجل (Gemini) ويرجّع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك.'
-      : 'الصورة بتتبعت لجوجل (Gemini) ويرجع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك.') + '</p>' +
+      : (aiState() === 'wait'
+        ? 'التحليل لسه مش متفعّل — المفتاح بيتظبط على السيرفر. تحت تقدر تحط مفتاحك انت وتشتغل بيه على طول.'
+        : 'الصورة بتتبعت لجوجل (Gemini) ويرجع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك.')) + '</p>' +
     '<div class="field"><label>مفتاح Gemini API (اختياري)</label>' +
       '<input id="aiKeyInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="AIza..." value="' + esc(key) + '"></div>' +
     '<p class="note" style="margin:-4px 0 14px">تجيب المفتاح مجانًا من ' +
@@ -518,7 +564,7 @@ const defaultState = () => ({
   logs: {},
   sets: {},
   photos: {},
-  ai: { key: '', model: '', mode: '' },
+  ai: { key: '', model: '', mode: '', consent: false },
   ui: { tab: 'home', foodCat: 'الكل', query: '' }
 });
 
@@ -711,8 +757,8 @@ function viewHome() {
   '<section class="section">' +
     '<div class="card ai-card" data-action="open-ai">' +
       '<div class="ai-badge">AI</div>' +
-      '<div class="ai-txt"><b>' + (aiReady() ? 'تحليل الأكل بالـAI مفعّل' : 'تحليل الأكل بالـAI') + '</b>' +
-        '<span>' + (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك — من غير أي مفتاح.' : 'التحليل مش متاح دلوقتي.') + '</span></div>' +
+      '<div class="ai-txt"><b>' + (aiReady() ? 'تحليل الأكل بالـAI مفعّل' : (aiState() === 'wait' ? 'تحليل الأكل بالـAI — لسه مش متفعّل' : 'تحليل الأكل بالـAI')) + '</b>' +
+        '<span>' + (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك — من غير أي مفتاح.' : (aiState() === 'wait' ? 'بيتظبط على السيرفر. جرّب بعد شوية.' : 'التحليل مش متاح دلوقتي.')) + '</span></div>' +
       '<span class="chev">‹</span>' +
     '</div>' +
   '</section>' +
@@ -989,7 +1035,8 @@ document.addEventListener('click', (e) => {
   if (a === 'open-photo-view') { openPhotoViewer(t.dataset.id); return; }
   if (a === 'del-photo') { deletePhoto(t.dataset.id); return; }
   if (a === 'open-ai') { openAiSheet(); return; }
-  if (a === 'ai-retry') { runAnalysis(t.dataset.id); return; }
+  if (a === 'ai-retry') { aiAnalyzeGated(t.dataset.id); return; }
+  if (a === 'ai-consent-ok') { S.ai.consent = true; save(); closeSheet(); runAnalysis(t.dataset.id); return; }
   if (a === 'ai-save') {
     const v = (el('aiKeyInput') ? el('aiKeyInput').value : '').trim();
     if (v.length < 10) { toast('المفتاح قصير — انسخه كامل'); return; }
@@ -1104,4 +1151,5 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 
 /* أول تشغيل: نفتح بياناتك على طول */
 render();
+checkAiServer();
 if (!S.profile) { setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 400); }
