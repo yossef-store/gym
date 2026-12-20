@@ -78,7 +78,7 @@ export function buildFigure() {
   chest.position.y = 0.185;
   spine.add(chest);
   rig.chest = chest;
-  const chestMesh = add(chest, ellip(0.172, 0.145, 0.112), bodyMat, [0, 0.09, 0]);
+  const chestMesh = add(chest, ellip(0.178, 0.146, 0.112), bodyMat, [0, 0.09, 0]);
   chestMesh.userData.fallback = 'chest';
 
   /* ---- neck + head ---- */
@@ -95,15 +95,17 @@ export function buildFigure() {
   const arm = (side) => {
     const s = side === 'L' ? 1 : -1;
     const sh = new THREE.Group();
-    sh.position.set(0.198 * s, 0.155, 0);
+    sh.position.set(0.184 * s, 0.148, 0);
     chest.add(sh);
-    // upper arm + forearm in one hanging chain
-    const ua = add(sh, new THREE.CapsuleGeometry(0.052, 0.19, 4, 12), bodyMat, [0, -0.145, 0]);
+    // كورة مفصل الكتف: بتفضل مربوطة بالجذع مهما الدراع دار
+    add(sh, ellip(0.079, 0.076, 0.078), bodyMat, [0, 0, 0]);
+    const ua = add(sh, new THREE.CapsuleGeometry(0.055, 0.185, 4, 12), bodyMat, [0, -0.14, 0]);
     ua.userData.fallback = 'biceps';
     const el = new THREE.Group();
-    el.position.y = -0.285;
+    el.position.y = -0.278;
     sh.add(el);
-    const fa = add(el, new THREE.CapsuleGeometry(0.043, 0.17, 4, 12), bodyMat, [0, -0.135, 0]);
+    add(el, ellip(0.047, 0.047, 0.047), bodyMat, [0, 0, 0]);
+    const fa = add(el, new THREE.CapsuleGeometry(0.044, 0.165, 4, 12), bodyMat, [0, -0.13, 0]);
     fa.userData.fallback = 'biceps';
     const hand = add(el, ellip(0.042, 0.055, 0.028), bodyMat, [0, -0.275, 0]);
     hand.userData.fallback = 'biceps';
@@ -119,16 +121,19 @@ export function buildFigure() {
     const hp = new THREE.Group();
     hp.position.set(0.095 * s, -0.045, 0);
     hips.add(hp);
-    const th = add(hp, new THREE.CapsuleGeometry(0.075, 0.265, 4, 12), bodyMat, [0, -0.2, 0]);
+    add(hp, ellip(0.079, 0.079, 0.079), bodyMat, [0, 0, 0]);
+    const th = add(hp, new THREE.CapsuleGeometry(0.076, 0.255, 4, 12), bodyMat, [0, -0.195, 0]);
     th.userData.fallback = 'quads';
     const kn = new THREE.Group();
-    kn.position.y = -0.415;
+    kn.position.y = -0.405;
     hp.add(kn);
-    const sh2 = add(kn, new THREE.CapsuleGeometry(0.055, 0.255, 4, 12), bodyMat, [0, -0.185, 0]);
+    add(kn, ellip(0.06, 0.06, 0.06), bodyMat, [0, 0, 0]);
+    const sh2 = add(kn, new THREE.CapsuleGeometry(0.056, 0.245, 4, 12), bodyMat, [0, -0.18, 0]);
     sh2.userData.fallback = 'calves';
     const an = new THREE.Group();
-    an.position.y = -0.37;
+    an.position.y = -0.36;
     kn.add(an);
+    add(an, ellip(0.05, 0.05, 0.05), bodyMat, [0, 0, 0]);
     const foot = add(an, new THREE.BoxGeometry(0.088, 0.058, 0.215), bodyMat, [0, -0.032, 0.055]);
     foot.userData.fallback = 'calves';
     return { hp, kn, an };
@@ -145,14 +150,14 @@ export function buildFigure() {
   muscle('back', chest, ellip(0.058, 0.105, 0.028), [0.108, -0.005, -0.085]);
   muscle('back', chest, ellip(0.058, 0.105, 0.028), [-0.108, -0.005, -0.085]);
   // كتف
-  muscle('shoulders', aL.sh, ellip(0.076, 0.066, 0.07), [0.012, 0.005, 0]);
-  muscle('shoulders', aR.sh, ellip(0.076, 0.066, 0.07), [-0.012, 0.005, 0]);
+  muscle('shoulders', aL.sh, ellip(0.084, 0.079, 0.083), [0.006, 0.002, 0]);
+  muscle('shoulders', aR.sh, ellip(0.084, 0.079, 0.083), [-0.006, 0.002, 0]);
   // بايسبس
-  muscle('biceps', aL.sh, new THREE.CapsuleGeometry(0.031, 0.115, 4, 10), [0, -0.135, 0.043]);
-  muscle('biceps', aR.sh, new THREE.CapsuleGeometry(0.031, 0.115, 4, 10), [0, -0.135, 0.043]);
+  muscle('biceps', aL.sh, new THREE.CapsuleGeometry(0.037, 0.105, 4, 10), [0, -0.125, 0.033]);
+  muscle('biceps', aR.sh, new THREE.CapsuleGeometry(0.037, 0.105, 4, 10), [0, -0.125, 0.033]);
   // ترايسبس
-  muscle('triceps', aL.sh, new THREE.CapsuleGeometry(0.030, 0.125, 4, 10), [0, -0.13, -0.045]);
-  muscle('triceps', aR.sh, new THREE.CapsuleGeometry(0.030, 0.125, 4, 10), [0, -0.13, -0.045]);
+  muscle('triceps', aL.sh, new THREE.CapsuleGeometry(0.035, 0.12, 4, 10), [0, -0.12, -0.035]);
+  muscle('triceps', aR.sh, new THREE.CapsuleGeometry(0.035, 0.12, 4, 10), [0, -0.12, -0.035]);
   // بطن
   muscle('abs', spine, ellip(0.082, 0.095, 0.028), [0, 0.095, 0.093]);
   // فخد أمامي
