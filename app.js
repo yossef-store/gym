@@ -215,7 +215,14 @@ function viewHome() {
     '<div class="soon"><span class="badge">قريبًا</span><div><b>تصوير الأكل بالكاميرا</b><span>هتقدر تصوّر الطبق والبرنامج يقولك سعراته — محتاج مفتاح API ودفع بسيط لكل صورة.</span></div></div>' +
   '</section>' +
 
-  '<p class="ios-hint">على الآيفون: زرار المشاركة ⤴ ← «إضافة إلى الشاشة الرئيسية» عشان يبقى أيقونة زي أي تطبيق.</p>';
+  '<p class="ios-hint">' + installHint() + '</p>';
+}
+
+function installHint() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) return 'على الآيفون: زرار المشاركة ⤴ ← «إضافة إلى الشاشة الرئيسية» عشان يبقى أيقونة زي أي تطبيق.';
+  return 'على أندرويد: من قائمة المتصفح (⋮) ← «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
 }
 
 function macroBar(label, val, target, cls, unit) {
