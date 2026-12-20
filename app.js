@@ -359,7 +359,7 @@ function viewHistory() {
   return '<section class="section">' +
     '<div class="card"><div class="kcal-block" style="margin-top:0">' +
       '<div class="ring"><svg width="104" height="104" viewBox="0 0 104 104"><circle class="track" cx="52" cy="52" r="44" fill="none" stroke-width="9"/></svg>' +
-      '<div class="ring-mid"><b>' + st.workoutDays + '</b><span>أيام تمرين</span></div></div>' +
+      '<div class="ring-mid"><b>' + st.workoutDays + '</b><span>' + (st.workoutDays === 1 ? 'يوم تمرين' : 'أيام تمرين') + '</span></div></div>' +
       '<div class="macros">' +
         '<div class="macro"><div class="macro-line"><span>متوسط السعرات</span><b>' + num(st.avg) + '</b></div><div class="bar a"><i style="width:' + (tg && tg.kcal ? Math.min(100, Math.round((st.avg / tg.kcal) * 100)) : 0) + '%"></i></div></div>' +
         '<div class="macro"><div class="macro-line"><span>هدف السعرات</span><b>' + num(tg ? tg.kcal : 0) + '</b></div><div class="bar"><i style="width:100%"></i></div></div>' +
