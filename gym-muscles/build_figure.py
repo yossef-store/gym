@@ -118,9 +118,9 @@ FOOT = [(169, 752), (162, 758), (157, 774), (155, 786), (158, 794), (165, 798),
 
 
 SHADE = ('<g class="shade" aria-hidden="true">'
-         '<ellipse cx="200" cy="200" rx="86" ry="78" fill="url(#hl)"/>'
-         '<ellipse cx="200" cy="330" rx="58" ry="86" fill="url(#hl)"/>'
-         '<ellipse cx="200" cy="500" rx="64" ry="96" fill="url(#hl)"/>'
+         '<ellipse cx="200" cy="200" rx="86" ry="78" fill="__HL__"/>'
+         '<ellipse cx="200" cy="330" rx="58" ry="86" fill="__HL__"/>'
+         '<ellipse cx="200" cy="500" rx="64" ry="96" fill="__HL__"/>'
          '</g>')
 
 
@@ -128,15 +128,15 @@ def body_parts():
     out = []
     for pts in (HEAD, NECK):
         d = cr(pts, 0.95, closed=False) + " Z"
-        out.append('<path class="body" d="%s"/>' % d)
-        out.append('<path class="body" d="%s"%s/>' % (d, mir()))
+        out.append('<path class="body" fill="__BG__" d="%s"/>' % d)
+        out.append('<path class="body" fill="__BG__" d="%s"%s/>' % (d, mir()))
     tp = [(200, 146)] + [(200 - TORSO.hw(y), y) for y in range(148, 435, 4)] + [(200, 436)]
     d = cr(tp, 0.9, closed=False) + " Z"
-    out.append('<path class="body" d="%s"/>' % d)
+    out.append('<path class="body" fill="__BG__" d="%s"/>' % d)
     for shape in (ARM.outline(), LEG.outline(), FOOT, HAND):
         d = cr(shape, 0.9)
-        out.append('<path class="body" d="%s"/>' % d)
-        out.append('<path class="body" d="%s"%s/>' % (d, mir()))
+        out.append('<path class="body" fill="__BG__" d="%s"/>' % d)
+        out.append('<path class="body" fill="__BG__" d="%s"%s/>' % (d, mir()))
     return "".join(out)
 
 
@@ -192,13 +192,13 @@ def ms(pid, label, polys, striae=(), t=0.9):
     inner = []
     for p in polys:
         d = cr(p, t)
-        inner.append('<path class="mus" d="%s"/>' % d)
-        inner.append('<path class="mus" d="%s"%s/>' % (d, mir()))
+        inner.append('<path class="mus" fill="__MG__" d="%s"/>' % d)
+        inner.append('<path class="mus" fill="__MG__" d="%s"%s/>' % (d, mir()))
     for s in striae:
         d = cr(s, 0.85, closed=False)
         inner.append('<path class="stria" d="%s"/>' % d)
         inner.append('<path class="stria" d="%s"%s/>' % (d, mir()))
-    return ('<g class="ms" data-m="%s" role="button" tabindex="0" aria-label="%s">%s</g>'
+    return ('<g class="ms" filter="__SOFT__" data-m="%s" role="button" tabindex="0" aria-label="%s">%s</g>'
             % (pid, label, "".join(inner)))
 
 
@@ -305,12 +305,10 @@ F_TIB_STRIA = [bline(LEG, 610, 730, [(0, 0.64), (0.5, 0.72), (1, 0.52)])]
 
 FRONT_DETAIL = [
     [(167, 62), (163, 66), (164, 72), (168, 73)],
-    [(200, 168), (200, 252)],                                    # عظمة القص
     [P(174, 0.5), P(160, 0.26), (200, 162)],                     # الترقوة
     [P(256, 0.72), P(268, 0.62)],                                # سيراتوس
     [P(266, 0.68), P(278, 0.58)],
     [P(276, 0.64), P(288, 0.54)],
-    [(200, 256), (200, 404)],                                    # خط البطن الأوسط
     [P(392, 0.52), P(404, 0.36)],                                # عظمة الحوض
     [(164, 574), (172, 582), (180, 574)],                        # الركبة
     [(200, 428), (200, 448)],
@@ -428,25 +426,16 @@ def back():
 
 
 DEFS = ('<defs>'
-        '<linearGradient id="bodyG" x1="0" y1="0" x2=".45" y2="1">'
-        '<stop offset="0" stop-color="#3a4d60"/><stop offset=".5" stop-color="#2c3d4d"/>'
-        '<stop offset="1" stop-color="#22303d"/></linearGradient>'
-        '<linearGradient id="mgF" x1=".1" y1="0" x2=".75" y2="1">'
-        '<stop offset="0" stop-color="#8ba4bd"/><stop offset=".45" stop-color="#6a839d"/>'
-        '<stop offset="1" stop-color="#4c657e"/></linearGradient>'
-        '<linearGradient id="mgB" x1=".1" y1="0" x2=".75" y2="1">'
-        '<stop offset="0" stop-color="#8ba4bd"/><stop offset=".45" stop-color="#6a839d"/>'
-        '<stop offset="1" stop-color="#4c657e"/></linearGradient>'
-        '<linearGradient id="agF" x1="0" y1="0" x2=".45" y2="1">'
-        '<stop offset="0" stop-color="#eaffa8"/><stop offset=".45" stop-color="#c8f751"/>'
-        '<stop offset="1" stop-color="#9ad424"/></linearGradient>'
-        '<linearGradient id="agB" x1="0" y1="0" x2=".45" y2="1">'
-        '<stop offset="0" stop-color="#eaffa8"/><stop offset=".45" stop-color="#c8f751"/>'
-        '<stop offset="1" stop-color="#9ad424"/></linearGradient>'
-        '<radialGradient id="hl"><stop offset="0" stop-color="#cfe4ff" stop-opacity=".1"/>'
+        '<linearGradient id="bodyG_%(k)s" x1="0" y1="0" x2=".45" y2="1">'
+        '<stop offset="0" stop-color="#33445a"/><stop offset=".5" stop-color="#2a394c"/>'
+        '<stop offset="1" stop-color="#22303f"/></linearGradient>'
+        '<linearGradient id="mg_%(k)s" x1=".1" y1="0" x2=".75" y2="1">'
+        '<stop offset="0" stop-color="#86a0bb"/><stop offset=".45" stop-color="#5f7b96"/>'
+        '<stop offset="1" stop-color="#435a72"/></linearGradient>'
+        '<radialGradient id="hl_%(k)s"><stop offset="0" stop-color="#cfe4ff" stop-opacity=".1"/>'
         '<stop offset=".6" stop-color="#cfe4ff" stop-opacity=".03"/>'
         '<stop offset="1" stop-color="#cfe4ff" stop-opacity="0"/></radialGradient>'
-        '<filter id="msoft" x="-20%" y="-20%" width="140%" height="140%">'
+        '<filter id="soft_%(k)s" x="-20%%" y="-20%%" width="140%%" height="140%%">'
         '<feDropShadow dx="0" dy="1.4" stdDeviation="1.7" flood-color="#04080d" flood-opacity=".55"/>'
         '</filter>'
         '</defs>')
@@ -455,8 +444,12 @@ DEFS = ('<defs>'
 def svg(kind, muscles, details):
     head = ('<svg class="fig fig--%s" viewBox="0 0 %d %d" xmlns="http://www.w3.org/2000/svg">'
             % (kind, W, H))
-    return (head + DEFS + '<g class="bodywrap">' + body_parts() + '</g>' + SHADE
+    body = (head + DEFS % {'k': kind} + '<g class="bodywrap">' + body_parts() + '</g>' + SHADE
             + '<g class="bodywrap">' + det(details) + '</g>' + muscles + '</svg>')
+    return (body.replace('__BG__', 'url(#bodyG_%s)' % kind)
+                .replace('__MG__', 'url(#mg_%s)' % kind)
+                .replace('__HL__', 'url(#hl_%s)' % kind)
+                .replace('__SOFT__', 'url(#soft_%s)' % kind))
 
 
 FRONT = svg('front', front(), FRONT_DETAIL)

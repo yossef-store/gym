@@ -75,18 +75,13 @@ ol,ul{padding:0;list-style:none}
 .figwrap[hidden]{display:none}
 .fig{height:100%;width:auto;max-width:100%;display:block;overflow:visible}
 
-.fig .body{fill:url(#bodyG)}
-.fig--front .mus{fill:url(#mgF)}
-.fig--back .mus{fill:url(#mgB)}
-.fig .ms{filter:url(#msoft)}
-.fig .mus{stroke:rgba(6,11,17,.34);stroke-width:.7;transition:fill .18s ease}
-.fig .stria{fill:none;stroke:rgba(6,11,17,.3);stroke-width:.9;transition:stroke .18s}
+.fig .mus{stroke:rgba(6,11,17,.22);stroke-width:.6;transition:fill .18s ease}
+.fig .stria{fill:none;stroke:rgba(6,11,17,.26);stroke-width:.9;transition:stroke .18s}
 .fig .detail{fill:none;stroke:#0d141b;stroke-width:.9;opacity:.3}
 .fig .ms{cursor:pointer;outline:none}
 .fig .ms:active .mus{fill:#8aa3bb}
-.fig--front .ms.on .mus{fill:url(#agF)}
-.fig--back .ms.on .mus{fill:url(#agB)}
-.fig .ms.on .mus{stroke:rgba(11,16,6,.4);stroke-width:.9}
+.fig .ms.on .mus{fill:#c8f751}
+.fig .ms.on .mus{stroke:#7fae1f;stroke-width:1}
 .fig .ms.on .stria{stroke:rgba(11,16,6,.3)}
 .fig .ms.on{filter:drop-shadow(0 0 8px rgba(200,247,81,.45))}
 .fig .ms:focus-visible .mus{stroke:var(--acc);stroke-width:1.6}
