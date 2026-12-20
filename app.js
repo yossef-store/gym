@@ -342,10 +342,17 @@ async function aiAnalyze(blob) {
         throw e;
       }
       if (res.status === 404) { lastStatus = 404; continue; }        // الموديل مش موجود: جرّب اللي بعده
-      if (res.status === 401 || res.status === 403) {                // نوع المفتاح: جرّب طريقة توقيع تانية
-        lastStatus = res.status; authBlocked = true; break;
-      }
       if (!res.ok) {
+        let apiMsg = '';
+        try {
+          const raw = await res.text();
+          try { const j = JSON.parse(raw); apiMsg = (j && j.error && j.error.message) || raw; } catch (e2) { apiMsg = raw; }
+        } catch (e3) {}
+        // رفض بسبب نوع المفتاح (مفتاح AQ.) → جرّب طريقة توقيع تانية بدل ما نوقف
+        const authish = /ACCESS_TOKEN|API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(apiMsg);
+        if (res.status === 401 || res.status === 403 || (res.status === 400 && authish && key.indexOf('AQ.') === 0)) {
+          lastStatus = res.status; authBlocked = true; break;
+        }
         const e = new Error(aiErrorText(res.status));
         e.status = res.status;
         throw e;
