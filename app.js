@@ -112,8 +112,9 @@ async function handlePickedPhoto(input) {
   const day = todayKey(now);
   const id = 'ph' + now.getTime() + Math.random().toString(36).slice(2, 6);
   const entry = { id, ts: now.getTime(), t: hhmm(now) };
+  let blob = null;
   try {
-    const blob = await shrinkImage(file, 1280, 0.75);
+    blob = await shrinkImage(file, 1280, 0.75);
     try {
       await PhotoStore.put(id, blob);
     } catch (e) {
@@ -128,6 +129,7 @@ async function handlePickedPhoto(input) {
   save();
   render();
   toast('الصورة اتحفظت · ' + entry.t);
+  if (aiReady()) runAnalysis(id, blob);
 }
 
 async function paintPhotos() {
@@ -157,6 +159,7 @@ function photoSection() {
       ? '<div class="photo-strip">' + day.slice().reverse().map((p) =>
           '<button class="photo-card" data-action="open-photo-view" data-id="' + p.id + '" aria-label="صورة الساعة ' + p.t + '">' +
             '<img alt="صورة أكل" data-photo-id="' + p.id + '"' + (p.d ? ' src="' + p.d + '" data-loaded="1"' : '') + '>' +
+            (photoCaption(p) ? '<span class="photo-ai' + (p.pending ? ' wait' : p.error && !p.ai ? ' bad' : '') + '">' + esc(photoCaption(p)) + '</span>' : '') +
             '<span class="photo-time">' + p.t + '</span>' +
           '</button>').join('') + '</div>'
       : '<div class="card photo-empty"><b>مفيش صور النهاردة</b>' +
@@ -175,7 +178,12 @@ function openPhotoSheet() {
       'افتح الكاميرا</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="gal">من معرض الصور</button>' +
-    (today.length ? '<p class="sub" style="margin-top:14px">صور النهاردة: ' + today.length + ' صورة</p>' : '') +
+    (aiReady()
+      ? '<p class="sub" style="margin-top:14px">تحليل الـAI شغال ✓ — الصورة هتتحلل وتتسجل في يومك.</p>'
+      : '<p class="sub" style="margin-top:14px">تحليل الـAI مش مفعّل. ' +
+        '<button class="link" data-action="open-ai" style="color:var(--acc);font-weight:700">حط مفتاح مجاني</button>' +
+        ' وكل صورة تتقرا لوحدها.</p>') +
+    (today.length ? '<p class="sub" style="margin-top:8px">صور النهاردة: ' + today.length + ' صورة</p>' : '') +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
   );
@@ -189,9 +197,15 @@ async function openPhotoViewer(id) {
     return false;
   });
   openSheet(
-    '<h3>صورة الأكل</h3><p class="sub">' + (entry ? 'اتصورت الساعة ' + entry.t : '') + '</p>' +
+    '<h3>' + (entry && entry.ai ? esc(entry.ai.name) : 'صورة الأكل') + '</h3>' +
+    '<p class="sub">' + (entry ? 'اتصورت الساعة ' + entry.t : '') + '</p>' +
     '<div class="photo-view"><img id="pvImg" alt="صورة أكل"></div>' +
     '<div style="height:12px"></div>' +
+    (entry && entry.ai ? aiPills(entry.ai) + (entry.ai.note ? '<p class="note" style="margin-top:6px">' + esc(entry.ai.note) + '</p>' : '') : '') +
+    (entry && entry.pending ? '<p class="note">بيحلل الصورة…</p>' : '') +
+    (entry && entry.error ? '<p class="note" style="color:#ff8f6b">' + esc(entry.error) + '</p>' : '') +
+    '<div style="height:12px"></div>' +
+    (aiReady() ? '<button class="btn block" data-action="ai-retry" data-id="' + id + '">أعد التحليل</button><div style="height:10px"></div>' : '') +
     '<button class="btn primary block" data-action="close-sheet">تمام</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="del-photo" data-id="' + id + '">امسح الصورة</button>'
@@ -213,10 +227,172 @@ async function deletePhoto(id) {
   Object.keys(S.photos || {}).forEach((k) => {
     S.photos[k] = (S.photos[k] || []).filter((p) => p.id !== id);
   });
+  Object.keys(S.logs || {}).forEach((k) => {
+    S.logs[k] = (S.logs[k] || []).filter((x) => x.uid !== 'ai-' + id);
+  });
   const url = photoURLs.get(id);
   if (url) { URL.revokeObjectURL(url); photoURLs.delete(id); }
   try { await PhotoStore.del(id); } catch (e) {}
   save(); closeSheet(); render(); toast('الصورة اتمسحت');
+}
+
+
+/* ============================================================
+   تحليل صورة الأكل بالـAI (Gemini) — بمفتاح المستخدم
+   المفتاح بيتحفظ على تلفونه بس (localStorage)، ومش في الكود
+   ولا في الريبو. من غير مفتاح، الصورة بتتحفظ عادي بدون تحليل.
+   ============================================================ */
+const AI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const AI_PROMPT = [
+  'حلّل صورة الأكل دي وقدّر المكوّنات والسعرات.',
+  'رد بـJSON فقط، بدون أي كلام تاني وبدون علامات ```.',
+  'الشكل بالظبط:',
+  '{"is_food":true,"name_ar":"اسم الطبق بالمصري","items":[{"name_ar":"المكوّن","grams":0,"kcal":0,"protein":0,"carbs":0,"fat":0}],"kcal":0,"protein":0,"carbs":0,"fat":0,"note_ar":"ملاحظة قصيرة"}',
+  'الأرقام للكمية الظاهرة في الصورة كلها. لو مفيش أكل في الصورة: is_food=false والأرقام صفر.',
+  'لو الأكل مصري (كشري، فول، طعمية، ملوخية، فتة...) استخدم اسمه المصري المتعارف عليه.'
+].join('\n');
+
+function aiKey() { return ((S.ai && S.ai.key) || '').trim(); }
+function aiReady() { return aiKey().length > 10; }
+
+function parseJsonLoose(text) {
+  if (!text) return null;
+  let t = String(text).trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a === -1 || b === -1) return null;
+  t = t.slice(a, b + 1);
+  try { return JSON.parse(t); } catch (e) {}
+  try { return JSON.parse(t.replace(/,\s*([}\]])/g, '$1')); } catch (e) { return null; }
+}
+
+function aiErrorText(status) {
+  if (status === 400) return 'المفتاح مش مقبول — اتأكد إنك ناسخه كامل من Google AI Studio.';
+  if (status === 401 || status === 403) return 'المفتاح مش مسموح، أو الـAPI مش مفعّل على المشروع.';
+  if (status === 429) return 'وصلت حد الاستخدام المجاني. استنى دقيقة وجرّب تاني.';
+  if (status === 404) return 'الموديل مش متاح للمفتاح ده.';
+  if (status >= 500) return 'سيرفر جوجل مش متاح دلوقتي. جرّب بعد شوية.';
+  return 'التحليل مشي غلط (' + status + ').';
+}
+
+async function aiAnalyze(blob) {
+  const key = aiKey();
+  if (!key) { const e = new Error('مفيش مفتاح'); e.status = 0; throw e; }
+  const dataUrl = await blobToDataURL(blob);
+  const data = String(dataUrl).split(',')[1] || '';
+  const models = [S.ai.model].filter(Boolean).concat(AI_MODELS.filter((m) => m !== S.ai.model));
+  for (const model of models) {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: AI_PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: data } }] }],
+        generationConfig: { temperature: 0.2 }
+      })
+    });
+    if (res.status === 404) continue;                       // الموديل مش موجود: جرّب اللي بعده
+    if (!res.ok) {
+      const err = new Error(aiErrorText(res.status));
+      err.status = res.status;
+      throw err;
+    }
+    const json = await res.json();
+    const cand = (json.candidates && json.candidates[0]) || null;
+    const text = cand && cand.content && cand.content.parts
+      ? cand.content.parts.map((part) => part.text || '').join('') : '';
+    const parsed = parseJsonLoose(text);
+    if (!parsed) throw new Error('مقدرتش أقرا رد الموديل. جرّب صورة أوضح.');
+    S.ai.model = model; save();
+    return parsed;
+  }
+  const e = new Error(aiErrorText(404)); e.status = 404; throw e;
+}
+
+function normalizeAnalysis(a) {
+  const n = (v) => (isFinite(+v) ? Math.max(0, Math.round(+v)) : 0);
+  const name = (a.name_ar || (a.items && a.items[0] && a.items[0].name_ar) || 'أكل').toString().trim().slice(0, 60);
+  return {
+    name: name || 'أكل',
+    kcal: n(a.kcal), pro: n(a.protein), carb: n(a.carbs), fat: n(a.fat),
+    isFood: a.is_food !== false,
+    note: (a.note_ar || '').toString().trim().slice(0, 140)
+  };
+}
+
+function findPhoto(id) {
+  let entry = null, day = null;
+  Object.keys(S.photos || {}).some((k) => {
+    const hit = (S.photos[k] || []).find((p) => p.id === id);
+    if (hit) { entry = hit; day = k; return true; }
+    return false;
+  });
+  return { entry, day };
+}
+
+function addPhotoMeal(entry, day) {
+  const list = S.logs[day] || (S.logs[day] = []);
+  const uid = 'ai-' + entry.id;
+  const item = {
+    uid, fid: 'photo', name: entry.ai.name, portion: 'من صورة · ' + entry.t, qty: 1,
+    kcal: entry.ai.kcal, pro: entry.ai.pro, carb: entry.ai.carb, fat: entry.ai.fat
+  };
+  const i = list.findIndex((x) => x.uid === uid);
+  if (i >= 0) list[i] = item; else list.push(item);
+  entry.foodUid = uid;
+}
+
+async function runAnalysis(id, blob) {
+  const found = findPhoto(id);
+  const entry = found.entry;
+  if (!entry) return;
+  entry.pending = true; entry.error = ''; save(); render();
+  try {
+    const source = blob || (await PhotoStore.get(id));
+    if (!source) throw new Error('الصورة مش موجودة على الجهاز');
+    const a = normalizeAnalysis(await aiAnalyze(source));
+    entry.ai = a; entry.pending = false; entry.error = '';
+    if (a.isFood && a.kcal > 0) addPhotoMeal(entry, found.day);
+    save(); render();
+    toast('اتحلل: ' + a.name + ' · ' + num(a.kcal) + ' سعرة');
+  } catch (e) {
+    entry.pending = false;
+    entry.error = (e && e.message) || 'التحليل فشل';
+    save(); render();
+    toast(entry.error.slice(0, 60));
+  }
+}
+
+function photoCaption(p) {
+  if (p.pending) return 'بيحلل…';
+  if (p.ai) return p.ai.name + ' · ' + num(p.ai.kcal) + ' سعرة';
+  if (p.error) return 'التحليل فشل';
+  return '';
+}
+
+function aiPills(a) {
+  return '<div class="macro-pills">' +
+    '<div class="macro-pill"><b>' + num(a.kcal) + '</b><span>سعرة</span></div>' +
+    '<div class="macro-pill"><b>' + num(a.pro) + '</b><span>بروتين</span></div>' +
+    '<div class="macro-pill"><b>' + num(a.carb) + '</b><span>كارب</span></div>' +
+    '<div class="macro-pill"><b>' + num(a.fat) + '</b><span>دهون</span></div>' +
+  '</div>';
+}
+
+function openAiSheet() {
+  const key = aiKey();
+  openSheet(
+    '<h3>تحليل الأكل بالـAI</h3>' +
+    '<p class="sub">الصورة بتتبعت لجوجل (Gemini) ويرجع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك. المفتاح بيتحفظ على تلفونك بس — مش في الكود ولا على أي سيرفر بتاعنا.</p>' +
+    '<div class="field"><label>مفتاح Gemini API</label>' +
+      '<input id="aiKeyInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="AIza..." value="' + esc(key) + '"></div>' +
+    '<p class="note" style="margin:-4px 0 14px">تجيب المفتاح مجانًا من ' +
+      '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">Google AI Studio</a>' +
+      ' — من غير بطاقة. الخطة المجانية كفاية للاستخدام الشخصي.</p>' +
+    '<button class="btn primary block" data-action="ai-save">احفظ المفتاح</button>' +
+    (key ? '<div style="height:10px"></div><button class="btn ghost block" data-action="ai-clear">امسح المفتاح</button>' : '') +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>' +
+    '<p class="note" style="margin-top:14px">الموديل: ' + esc((S.ai && S.ai.model) || AI_MODELS[0]) +
+      '. لو التحليل رجّع أرقام بعيدة، عدّلها من سجل الأكل.</p>'
+  );
 }
 
 /* ------------------------- التخزين ------------------------- */
@@ -227,6 +403,7 @@ const defaultState = () => ({
   logs: {},
   sets: {},
   photos: {},
+  ai: { key: '', model: '' },
   ui: { tab: 'home', foodCat: 'الكل', query: '' }
 });
 
@@ -417,7 +594,12 @@ function viewHome() {
   '</section>' +
 
   '<section class="section">' +
-    '<div class="soon"><span class="badge">قريبًا</span><div><b>تحليل صورة الأكل بالـAI</b><span>هتصوّر الطبق والبرنامج يقولك سعراته — ده اللي محتاج مفتاح API ورصيد. التصوير نفسه شغال دلوقتي من زرار «صوّر أكلك».</span></div></div>' +
+    '<div class="card ai-card" data-action="open-ai">' +
+      '<div class="ai-badge">AI</div>' +
+      '<div class="ai-txt"><b>' + (aiReady() ? 'تحليل الأكل بالـAI مفعّل' : 'تحليل الأكل بالـAI') + '</b>' +
+        '<span>' + (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك.' : 'حط مفتاح Gemini المجاني مرة واحدة، وكل صورة تتقرا لوحدها.') + '</span></div>' +
+      '<span class="chev">‹</span>' +
+    '</div>' +
   '</section>' +
 
 
@@ -691,6 +873,15 @@ document.addEventListener('click', (e) => {
   if (a === 'gal') { const i = el('galInput'); if (i) i.click(); closeSheet(); return; }
   if (a === 'open-photo-view') { openPhotoViewer(t.dataset.id); return; }
   if (a === 'del-photo') { deletePhoto(t.dataset.id); return; }
+  if (a === 'open-ai') { openAiSheet(); return; }
+  if (a === 'ai-retry') { runAnalysis(t.dataset.id); return; }
+  if (a === 'ai-save') {
+    const v = (el('aiKeyInput') ? el('aiKeyInput').value : '').trim();
+    if (v.length < 10) { toast('المفتاح قصير — انسخه كامل'); return; }
+    S.ai.key = v; save(); closeSheet(); render(); toast('المفتاح اتحفظ ✓');
+    return;
+  }
+  if (a === 'ai-clear') { S.ai.key = ''; S.ai.model = ''; save(); closeSheet(); render(); toast('المفتاح اتمسح'); return; }
   if (a === 'go-workout') { S.ui.tab = 'workout'; render(); window.scrollTo(0, 0); return; }
   if (a === 'go-food') { S.ui.tab = 'food'; render(); return; }
   if (a === 'edit-profile') { draftProfile = S.profile ? Object.assign({}, S.profile) : { goal: 'bulk', activity: 'mid' }; openProfileSheet(); return; }

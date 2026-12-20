@@ -363,3 +363,21 @@ ul{margin:0;padding:0;list-style:none}
   display:block;width:100%;max-height:58vh;object-fit:contain;
   border-radius:16px;background:#000;
 }
+
+/* ---------- تحليل الأكل بالـAI ---------- */
+.ai-card{display:flex;align-items:center;gap:12px;padding:14px}
+.ai-badge{
+  width:40px;height:40px;flex:0 0 40px;border-radius:13px;
+  display:grid;place-items:center;font-weight:800;font-size:12.5px;letter-spacing:.5px;
+  background:linear-gradient(150deg,#63c9ff,#3b82f6);color:#04121f;
+}
+.ai-txt{flex:1;min-width:0}
+.ai-txt b{display:block;font-size:13.5px}
+.ai-txt span{display:block;font-size:11.5px;color:var(--muted);line-height:1.55}
+.photo-ai{
+  display:block;font-size:10.5px;color:var(--acc);
+  padding:6px 6px 0;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.photo-ai.wait{color:var(--muted)}
+.photo-ai.bad{color:var(--fat)}
