@@ -327,3 +327,39 @@ ul{margin:0;padding:0;list-style:none}
 .soon span{font-size:11.5px;color:var(--muted)}
 .ios-hint{display:block;font-size:11.5px;color:var(--muted);text-align:center;padding:10px 6px 0;line-height:1.7}
 @media (display-mode:standalone){.ios-hint{display:none}}
+
+/* ---------- مدخلات مخفية (الكاميرا والمعرض) ---------- */
+.visually-hidden{
+  position:fixed;left:-9999px;top:0;width:1px;height:1px;
+  opacity:0;pointer-events:none;
+}
+
+/* ---------- صور الأكل ---------- */
+.photo-strip{
+  display:flex;gap:10px;overflow-x:auto;
+  padding:2px 2px 6px;margin:0 -2px;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+.photo-strip::-webkit-scrollbar{display:none}
+.photo-card{
+  flex:0 0 112px;border-radius:16px;overflow:hidden;
+  background:var(--card-2);border:1px solid var(--line);
+  padding:0;text-align:center;
+}
+.photo-card:active{transform:scale(.97)}
+.photo-card img{
+  display:block;width:100%;height:98px;object-fit:cover;
+  background:var(--card-2);
+}
+.photo-time{
+  display:block;font-size:11px;color:var(--muted);
+  padding:5px 4px;font-variant-numeric:tabular-nums;
+}
+.photo-empty{text-align:center;padding:18px 16px}
+.photo-empty b{display:block;font-size:14px;margin-bottom:4px}
+.photo-empty span{display:block;font-size:12px;color:var(--muted);line-height:1.6}
+.photo-empty .btn{margin:0 auto}
+.photo-view img{
+  display:block;width:100%;max-height:58vh;object-fit:contain;
+  border-radius:16px;background:#000;
+}

@@ -64,6 +64,17 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<!-- ============================================================
+     الكاميرا: مدخلين مخفيين للصور
+     - camInput: بيفتح كاميرا الموبايل على طول (capture="environment")
+     - galInput: بيفتح معرض الصور
+     الاتنين بيشتغلوا على آيفون (سفاري + التطبيق المثبت) وأندرويد.
+     الأزرار اللي بتفتحهم جوه التطبيق: «صوّر أكلك».
+     ============================================================ -->
+<input type="file" id="camInput" class="visually-hidden" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input type="file" id="galInput" class="visually-hidden" accept="image/*" tabindex="-1" aria-hidden="true">
+
+
 <script src="./data.js" defer></script>
 <script src="./app.js" defer></script>
 </body>

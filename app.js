@@ -17,9 +17,207 @@ const AI = {
   enabled: false,
   endpoint: '',          // مثال: 'https://api.example.com/v1/chat'
   apiKey: '',            // المفتاح ميتحطش في الكود على GitHub — يتحفظ في مكان آمن
-  async analyzePhoto() { throw new Error('تصوير الأكل مش متاح في النسخة دي'); },
+  async analyzePhoto() { throw new Error('تحليل صورة الأكل مش متاح في النسخة دي'); },
   async chat() { throw new Error('الشات مش متاح في النسخة دي'); }
 };
+
+/* ============================================================
+   صور الأكل — كاميرا ومعرض، من غير أي تحليل ذكاء اصطناعي
+   الصورة بتتصغّر على التلفون وبتتحفظ في IndexedDB (مش في
+   localStorage عشان المساحة). البيانات الخفيفة (اليوم والوقت)
+   بتتحفظ مع باقي بيانات التطبيق.
+   ============================================================ */
+const PhotoStore = (() => {
+  let dbPromise = null;
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('no-indexeddb')); return; }
+      const req = indexedDB.open('tamreen-photos', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('idb-open'));
+    });
+    return dbPromise;
+  }
+  function run(mode, fn) {
+    return openDB().then((db) => new Promise((resolve, reject) => {
+      const t = db.transaction('photos', mode);
+      const store = t.objectStore('photos');
+      const out = fn(store);
+      t.oncomplete = () => resolve(out && 'result' in out ? out.result : out);
+      t.onerror = () => reject(t.error || new Error('idb-tx'));
+      t.onabort = () => reject(t.error || new Error('idb-abort'));
+    }));
+  }
+  return {
+    put: (id, blob) => run('readwrite', (s) => s.put(blob, id)),
+    get: (id) => run('readonly', (s) => s.get(id)),
+    del: (id) => run('readwrite', (s) => s.delete(id))
+  };
+})();
+
+const photoURLs = new Map();
+const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+function photosOf(dayKey) { return (S.photos && S.photos[dayKey]) || []; }
+
+function shrinkImage(file, maxSide, quality) {
+  return new Promise((resolve, reject) => {
+    const finish = (source, w, h) => {
+      try {
+        const scale = Math.min(1, maxSide / Math.max(w || 1, h || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        canvas.getContext('2d').drawImage(source, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => { blob ? resolve(blob) : reject(new Error('encode')); }, 'image/jpeg', quality);
+      } catch (e) { reject(e); }
+    };
+    const viaImage = () => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { finish(img, img.naturalWidth || img.width, img.naturalHeight || img.height); URL.revokeObjectURL(url); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    };
+    if (window.createImageBitmap) {
+      createImageBitmap(file, { imageOrientation: 'from-image' })
+        .then((bmp) => { finish(bmp, bmp.width, bmp.height); if (bmp.close) bmp.close(); })
+        .catch(viaImage);
+    } else {
+      viaImage();
+    }
+  });
+}
+
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+async function handlePickedPhoto(input) {
+  const file = input.files && input.files[0];
+  try { input.value = ''; } catch (e) {}
+  if (!file) return;
+  closeSheet();
+  toast('بيتحفظ…');
+  const now = new Date();
+  const day = todayKey(now);
+  const id = 'ph' + now.getTime() + Math.random().toString(36).slice(2, 6);
+  const entry = { id, ts: now.getTime(), t: hhmm(now) };
+  try {
+    const blob = await shrinkImage(file, 1280, 0.75);
+    try {
+      await PhotoStore.put(id, blob);
+    } catch (e) {
+      // احتياطي: لو IndexedDB مش متاح (مثلاً وضع خاص)، نخزن نسخة صغيرة جوه البيانات
+      entry.d = await blobToDataURL(await shrinkImage(file, 520, 0.6));
+    }
+  } catch (e) {
+    toast('مقدرتش أقرا الصورة، جرّب تاني');
+    return;
+  }
+  (S.photos[day] || (S.photos[day] = [])).push(entry);
+  save();
+  render();
+  toast('الصورة اتحفظت · ' + entry.t);
+}
+
+async function paintPhotos() {
+  const imgs = document.querySelectorAll('img[data-photo-id]:not([data-loaded])');
+  for (const img of imgs) {
+    const id = img.dataset.photoId;
+    try {
+      let url = photoURLs.get(id);
+      if (!url) {
+        const blob = await PhotoStore.get(id);
+        if (!blob) continue;
+        url = URL.createObjectURL(blob);
+        photoURLs.set(id, url);
+      }
+      img.src = url;
+      img.dataset.loaded = '1';
+    } catch (e) { /* الصورة مش موجودة */ }
+  }
+}
+
+function photoSection() {
+  const day = photosOf(todayKey());
+  return '<section class="section">' +
+    '<div class="section-head"><h2>صور الأكل النهاردة</h2>' +
+      '<button class="link" data-action="open-photo">صوّر</button></div>' +
+    (day.length
+      ? '<div class="photo-strip">' + day.slice().reverse().map((p) =>
+          '<button class="photo-card" data-action="open-photo-view" data-id="' + p.id + '" aria-label="صورة الساعة ' + p.t + '">' +
+            '<img alt="صورة أكل" data-photo-id="' + p.id + '"' + (p.d ? ' src="' + p.d + '" data-loaded="1"' : '') + '>' +
+            '<span class="photo-time">' + p.t + '</span>' +
+          '</button>').join('') + '</div>'
+      : '<div class="card photo-empty"><b>مفيش صور النهاردة</b>' +
+        '<span>دوس «صوّر» وتفتح الكاميرا، والصورة تتحفظ هنا مع وقتها.</span>' +
+        '<div style="height:10px"></div>' +
+        '<button class="btn sm" data-action="open-photo">صوّر أكلك</button></div>') +
+  '</section>';
+}
+
+function openPhotoSheet() {
+  const today = photosOf(todayKey());
+  openSheet(
+    '<h3>صوّر أكلك</h3><p class="sub">الصورة بتتحفظ في سجل النهاردة مع الوقت. تحليل السعرات من الصورة بالـAI لسه مش متاح.</p>' +
+    '<button class="btn primary block" data-action="cam">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3l1.4-2h9.2l1.4 2h3v10.5H3z"/><circle cx="12" cy="13.5" r="3.2"/></svg>' +
+      'افتح الكاميرا</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="gal">من معرض الصور</button>' +
+    (today.length ? '<p class="sub" style="margin-top:14px">صور النهاردة: ' + today.length + ' صورة</p>' : '') +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+}
+
+async function openPhotoViewer(id) {
+  let entry = null;
+  Object.keys(S.photos || {}).some((k) => {
+    const hit = (S.photos[k] || []).find((p) => p.id === id);
+    if (hit) { entry = hit; return true; }
+    return false;
+  });
+  openSheet(
+    '<h3>صورة الأكل</h3><p class="sub">' + (entry ? 'اتصورت الساعة ' + entry.t : '') + '</p>' +
+    '<div class="photo-view"><img id="pvImg" alt="صورة أكل"></div>' +
+    '<div style="height:12px"></div>' +
+    '<button class="btn primary block" data-action="close-sheet">تمام</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="del-photo" data-id="' + id + '">امسح الصورة</button>'
+  );
+  const img = el('pvImg');
+  if (!img) return;
+  if (entry && entry.d) { img.src = entry.d; return; }
+  try {
+    let url = photoURLs.get(id);
+    if (!url) {
+      const blob = await PhotoStore.get(id);
+      if (blob) { url = URL.createObjectURL(blob); photoURLs.set(id, url); }
+    }
+    if (url) img.src = url;
+  } catch (e) { /* مش موجودة */ }
+}
+
+async function deletePhoto(id) {
+  Object.keys(S.photos || {}).forEach((k) => {
+    S.photos[k] = (S.photos[k] || []).filter((p) => p.id !== id);
+  });
+  const url = photoURLs.get(id);
+  if (url) { URL.revokeObjectURL(url); photoURLs.delete(id); }
+  try { await PhotoStore.del(id); } catch (e) {}
+  save(); closeSheet(); render(); toast('الصورة اتمسحت');
+}
 
 /* ------------------------- التخزين ------------------------- */
 const defaultState = () => ({
@@ -28,6 +226,7 @@ const defaultState = () => ({
   days: { arnold: 0, upperlower: 0, ppl: 0 },
   logs: {},
   sets: {},
+  photos: {},
   ui: { tab: 'home', foodCat: 'الكل', query: '' }
 });
 
@@ -152,6 +351,7 @@ function render() {
   const sub = el('brandSub');
   if (sub) sub.textContent = S.profile && S.profile.name ? S.profile.name + ' · ' + (S.profile.goal === 'cut' ? 'تنشيف' : S.profile.goal === 'maintain' ? 'ثبات' : 'تضخيم') : 'برنامجك وأكلك';
   save();
+  paintPhotos();
 }
 
 function viewHome() {
@@ -181,6 +381,9 @@ function viewHome() {
     '</div>' +
     '<div class="hero-actions">' +
       '<button class="btn primary block" data-action="add-food"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>أضف أكلة</button>' +
+    '</div>' +
+    '<div class="hero-actions" style="margin-top:10px">' +
+      '<button class="btn block" data-action="open-photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3l1.4-2h9.2l1.4 2h3v10.5H3z"/><circle cx="12" cy="13.5" r="3.2"/></svg>صوّر أكلك</button>' +
       '<button class="btn block" data-action="go-workout">التمرين</button>' +
     '</div>' +
   '</section>' +
@@ -201,6 +404,8 @@ function viewHome() {
       : '<div class="empty"><b>لسه مسجلتش أكل النهاردة</b>دوس «أضف أكلة» واختار من قاعدة الأكل المصري.</div>') +
   '</section>' +
 
+  (photosOf(todayKey()).length ? photoSection() : '') +
+
   '<section class="section">' +
     '<div class="section-head"><h2>أهدافك اليومية</h2><button class="link" data-action="edit-profile">تعديل</button></div>' +
     '<div class="card">' +
@@ -212,8 +417,9 @@ function viewHome() {
   '</section>' +
 
   '<section class="section">' +
-    '<div class="soon"><span class="badge">قريبًا</span><div><b>تصوير الأكل بالكاميرا</b><span>هتقدر تصوّر الطبق والبرنامج يقولك سعراته — محتاج مفتاح API ودفع بسيط لكل صورة.</span></div></div>' +
+    '<div class="soon"><span class="badge">قريبًا</span><div><b>تحليل صورة الأكل بالـAI</b><span>هتصوّر الطبق والبرنامج يقولك سعراته — ده اللي محتاج مفتاح API ورصيد. التصوير نفسه شغال دلوقتي من زرار «صوّر أكلك».</span></div></div>' +
   '</section>' +
+
 
   '<p class="ios-hint">' + installHint() + '</p>';
 }
@@ -333,7 +539,9 @@ function viewFood() {
     (items.length ? '<div class="card">' + items.map(logRow).join('') +
       '<div class="totals"><span class="note">الإجمالي</span><b>' + num(t.kcal) + ' سعرة · ' + num(t.pro) + ' جم بروتين</b></div></div>'
       : '<div class="empty"><b>لسه مفيش حاجة</b>اضغط على أي أكلة فوق وحدد الكمية.</div>') +
-  '</section>';
+  '</section>' +
+
+  photoSection();
 }
 
 function viewHistory() {
@@ -346,11 +554,12 @@ function viewHistory() {
     const t = dayTotals(k);
     const pct = tg && tg.kcal ? Math.min(100, Math.round((t.kcal / tg.kcal) * 100)) : 0;
     const worked = Object.keys(S.sets[k] || {}).some((s) => S.sets[k][s]);
+    const shots = photosOf(k).length;
     const label = i === 0 ? 'النهاردة' : i === 1 ? 'أمس' : DAY_NAMES[d.getDay()];
     rows.push('<div class="hist-row">' +
       '<div class="hist-day"><b>' + label + '</b><span>' + d.getDate() + ' ' + MONTH_NAMES[d.getMonth()] + '</span></div>' +
       '<div class="hist-bars">' +
-        '<div class="hist-meta"><span>' + (t.kcal ? num(t.kcal) + ' سعرة' : 'مفيش تسجيل') + '</span><span>' + (t.pro ? num(t.pro) + ' جم بروتين' : '') + '</span></div>' +
+        '<div class="hist-meta"><span>' + (t.kcal ? num(t.kcal) + ' سعرة' : 'مفيش تسجيل') + '</span><span>' + (t.pro ? num(t.pro) + ' جم بروتين' : '') + '</span>' + (shots ? '<span>📷 ' + shots + '</span>' : '') + '</div>' +
         '<div class="bar a"><i style="width:' + pct + '%"></i></div>' +
       '</div>' +
       '<div class="hist-dot ' + (worked ? 'ok' : 'no') + '">' + (worked ? '✓' : '·') + '</div>' +
@@ -476,6 +685,12 @@ document.addEventListener('click', (e) => {
   if (a === 'close-sheet') { closeSheet(); return; }
 
   if (a === 'add-food') { S.ui.tab = 'food'; render(); setTimeout(() => { const s = el('foodSearch'); if (s) s.focus(); }, 50); return; }
+
+  if (a === 'open-photo') { openPhotoSheet(); return; }
+  if (a === 'cam') { const i = el('camInput'); if (i) i.click(); closeSheet(); return; }
+  if (a === 'gal') { const i = el('galInput'); if (i) i.click(); closeSheet(); return; }
+  if (a === 'open-photo-view') { openPhotoViewer(t.dataset.id); return; }
+  if (a === 'del-photo') { deletePhoto(t.dataset.id); return; }
   if (a === 'go-workout') { S.ui.tab = 'workout'; render(); window.scrollTo(0, 0); return; }
   if (a === 'go-food') { S.ui.tab = 'food'; render(); return; }
   if (a === 'edit-profile') { draftProfile = S.profile ? Object.assign({}, S.profile) : { goal: 'bulk', activity: 'mid' }; openProfileSheet(); return; }
@@ -571,6 +786,8 @@ document.querySelectorAll('.tab').forEach((b) => {
 el('btnProfile').addEventListener('click', () => { draftProfile = S.profile ? Object.assign({}, S.profile) : { goal: 'bulk', activity: 'mid' }; openProfileSheet(); });
 
 /* ------------------------- PWA ------------------------- */
+el('camInput').addEventListener('change', () => handlePickedPhoto(el('camInput')));
+el('galInput').addEventListener('change', () => handlePickedPhoto(el('galInput')));
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
