@@ -230,7 +230,7 @@ function resize() {
 let camDist = 3.3;
 function fitCamera() {
   const a = camera.aspect;
-  camDist = a < 0.7 ? 4.3 : a < 0.95 ? 3.9 : a < 1.3 ? 3.4 : 3.0;
+  camDist = a < 0.7 ? 4.0 : a < 0.95 ? 3.5 : a < 1.3 ? 3.2 : 2.9;
 }
 resize();
 window.addEventListener('resize', resize);
