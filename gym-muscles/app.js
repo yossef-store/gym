@@ -1,4 +1,4 @@
-import { FRONT, BACK } from './figure.js';
+import { FRONT, BACK } from './figure.js?v=2';
 import { MUSCLES, VIEWS } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
