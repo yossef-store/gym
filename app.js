@@ -267,7 +267,7 @@ function parseJsonLoose(text) {
 
 function aiErrorText(status) {
   if (status === 400) return 'المفتاح مش مقبول (400) — اتأكد إنك ناسخه كامل من Google AI Studio.';
-  if (status === 401) return 'جوجل رفضت المفتاح (401). لو مفتاحك بيبدأ بـ AQ. جرّب تعمله مفتاح جديد من AI Studio أو تنسخه تاني من نفس الصفحة.';
+  if (status === 401) return 'جوجل رفضت المفتاح (401). اتأكد إنه متنسوخ كامل، واستنى دقيقة بعد ما عملته وجرّب تاني. لو لسه بيرفض، اعمل مفتاح جديد من AI Studio.';
   if (status === 403) return 'المفتاح مش مسموح، أو الـAPI مقفول على المشروع (403).';
   if (status === 429) return 'وصلت حد الاستخدام المجاني. استنى دقيقة وجرّب تاني.';
   if (status === 404) return 'الموديل مش متاح للمفتاح ده.';
@@ -328,7 +328,7 @@ async function aiAnalyze(blob) {
   const data = String(dataUrl).split(',')[1] || '';
   const models = [S.ai.model].filter(Boolean).concat(AI_MODELS.filter((m) => m !== S.ai.model));
   const modes = [S.ai.mode].filter(Boolean).concat(['header', 'bearer', 'openai'].filter((m) => m !== S.ai.mode));
-  let lastStatus = 0;
+  let lastStatus = 0, authStatus = 0;
 
   for (const mode of modes) {
     let authBlocked = false;
@@ -351,7 +351,9 @@ async function aiAnalyze(blob) {
         // رفض بسبب نوع المفتاح (مفتاح AQ.) → جرّب طريقة توقيع تانية بدل ما نوقف
         const authish = /ACCESS_TOKEN|API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(apiMsg);
         if (res.status === 401 || res.status === 403 || (res.status === 400 && authish && key.indexOf('AQ.') === 0)) {
-          lastStatus = res.status; authBlocked = true; break;
+          lastStatus = res.status;
+          authStatus = authStatus || res.status;
+          authBlocked = true; break;
         }
         const e = new Error(aiErrorText(res.status));
         e.status = res.status;
@@ -366,8 +368,9 @@ async function aiAnalyze(blob) {
     if (!authBlocked && lastStatus !== 404) break;
   }
 
-  const e = new Error(aiErrorText(lastStatus || 404));
-  e.status = lastStatus || 404;
+  const finalStatus = (authStatus && key.indexOf('AQ.') === 0) ? authStatus : (lastStatus || 404);
+  const e = new Error(aiErrorText(finalStatus));
+  e.status = finalStatus;
   throw e;
 }
 
