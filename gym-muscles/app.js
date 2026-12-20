@@ -1,4 +1,4 @@
-import { FRONT, BACK } from './figure.js?v=2';
+import { FIG } from './figure.js?v=3';
 import { MUSCLES, VIEWS } from './data.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -18,8 +18,30 @@ let selected = null;
 let eq = 'all';
 
 /* ---------------- build the two figures ---------------- */
-figFront.innerHTML = FRONT;
-figBack.innerHTML = BACK;
+function buildFigure(host, data) {
+  const key = data.src.split('/').pop().replace('.png', '');
+  const tints = Object.entries(data.groups).map(([id, g]) => {
+    const [x, y, w, h] = g.t;
+    return `<img class="tint" data-m="${id}" src="img/tint_${key}_${id}.png" alt=""
+      style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">`;
+  }).join('');
+  host.innerHTML = `<div class="figbox"><img class="figimg" src="${data.src}" alt="رسمة تشريح عضلات الجسم"><div class="tints">${tints}</div></div>`;
+}
+buildFigure(figFront, FIG.front);
+buildFigure(figBack, FIG.back);
+
+function hitTest(data, fx, fy) {
+  let best = null, area = Infinity;
+  for (const [id, g] of Object.entries(data.groups)) {
+    for (const [x0, y0, x1, y1] of g.hits) {
+      if (fx >= x0 && fx <= x1 && fy >= y0 && fy <= y1) {
+        const a = (x1 - x0) * (y1 - y0);
+        if (a < area) { area = a; best = id; }
+      }
+    }
+  }
+  return best;
+}
 
 const THUMB = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 
@@ -63,8 +85,8 @@ function setView(v) {
 }
 
 function paintSelected() {
-  document.querySelectorAll('.fig .ms').forEach(g => {
-    g.classList.toggle('on', !!selected && g.dataset.m === selected && isInView(g));
+  document.querySelectorAll('.tint').forEach(t => {
+    t.classList.toggle('on', !!selected && t.dataset.m === selected && isInView(t));
   });
   if (selected) {
     const m = MUSCLES[selected];
@@ -83,15 +105,14 @@ function isInView(g) {
 /* ---------------- figure taps ---------------- */
 [figFront, figBack].forEach(host => {
   host.addEventListener('click', e => {
-    const g = e.target.closest('.ms');
-    if (g) pick(g.dataset.m);
-  });
-  host.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    const g = e.target.closest('.ms');
-    if (!g) return;
-    e.preventDefault();
-    pick(g.dataset.m);
+    const img = host.querySelector('.figimg');
+    if (!img) return;
+    const r = img.getBoundingClientRect();
+    const fx = (e.clientX - r.left) / r.width * 100;
+    const fy = (e.clientY - r.top) / r.height * 100;
+    const data = host === figBack ? FIG.back : FIG.front;
+    const id = hitTest(data, fx, fy);
+    if (id) pick(id);
   });
 });
 
