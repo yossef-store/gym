@@ -195,6 +195,7 @@ ul{margin:0;padding:0;list-style:none}
 .food-row{
   display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--radius-sm);
   background:var(--card);border:1px solid var(--line);margin-bottom:8px;
+  width:100%;text-align:start;font-family:inherit;
 }
 .food-row:active{background:var(--card-2)}
 .food-main{flex:1;min-width:0}
