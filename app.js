@@ -349,7 +349,7 @@ async function aiAnalyze(blob) {
           try { const j = JSON.parse(raw); apiMsg = (j && j.error && j.error.message) || raw; } catch (e2) { apiMsg = raw; }
         } catch (e3) {}
         // رفض بسبب نوع المفتاح (مفتاح AQ.) → جرّب طريقة توقيع تانية بدل ما نوقف
-        const authish = /ACCESS_TOKEN|API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED/i.test(apiMsg);
+        const authish = /ACCESS_TOKEN|API_KEY_INVALID|API key not valid|PERMISSION_DENIED|UNAUTHENTICATED|Invalid Auth key|invalid authentication credentials/i.test(apiMsg);
         if (res.status === 401 || res.status === 403 || (res.status === 400 && authish && key.indexOf('AQ.') === 0)) {
           lastStatus = res.status;
           authStatus = authStatus || res.status;
