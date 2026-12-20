@@ -314,6 +314,7 @@ ul{margin:0;padding:0;list-style:none}
   background:#1d2a36;border:1px solid var(--line-2);color:var(--txt);
   padding:10px 16px;border-radius:12px;font-size:12.5px;font-weight:600;z-index:80;
   box-shadow:var(--shadow);animation:fade .18s ease;white-space:nowrap;max-width:90vw;
+  pointer-events:none;
 }
 .toast[hidden]{display:none}
 
@@ -382,3 +383,67 @@ ul{margin:0;padding:0;list-style:none}
 }
 .photo-ai.wait{color:var(--muted)}
 .photo-ai.bad{color:var(--fat)}
+
+/* ---------- الحساب والبريميم ---------- */
+.icon-btn{position:relative}
+.lock-badge{
+  position:absolute;left:-4px;bottom:-4px;width:17px;height:17px;border-radius:50%;
+  display:grid;place-items:center;background:var(--card-2);border:1px solid var(--line-2);
+  color:var(--acc);
+}
+.lock-badge svg{width:10px;height:10px}
+.lock-badge[hidden]{display:none}
+
+.hero-tags{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.pill-premium{
+  display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;
+  padding:5px 9px;border-radius:999px;white-space:nowrap;
+  background:linear-gradient(150deg,var(--acc),#a7e02f);color:var(--acc-ink);
+  box-shadow:0 4px 12px rgba(200,247,81,.18);
+}
+
+.acct-head{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.acct-ava{
+  width:52px;height:52px;flex:0 0 52px;border-radius:16px;display:grid;place-items:center;
+  font-size:20px;font-weight:800;background:var(--card-2);border:1px solid var(--line-2);color:var(--txt);
+}
+.acct-ava.premium{
+  background:linear-gradient(150deg,var(--acc),#8fd21f);color:var(--acc-ink);
+  border-color:transparent;box-shadow:0 6px 18px rgba(200,247,81,.22);
+}
+.acct-id{min-width:0}
+.acct-id b{display:block;font-size:16px;font-weight:800;line-height:1.35}
+.acct-state{
+  display:inline-block;font-size:11px;font-weight:700;color:var(--muted);
+  background:rgba(255,255,255,.06);border:1px solid var(--line);
+  padding:2px 9px;border-radius:999px;margin-top:3px;
+}
+.acct-state.on{color:var(--acc);background:var(--acc-soft);border-color:rgba(200,247,81,.28)}
+
+.acct-group{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);
+  overflow:hidden;margin-bottom:14px;
+}
+.acct-row{
+  display:flex;align-items:center;gap:10px;width:100%;text-align:right;
+  padding:13px 14px;border-bottom:1px solid var(--line);background:none;
+}
+.acct-row:last-child{border-bottom:0}
+.acct-row:active{background:rgba(255,255,255,.04)}
+.acct-row .acct-txt{flex:1;min-width:0}
+.acct-row .acct-txt b{display:block;font-size:13.5px;font-weight:700}
+.acct-row .acct-txt span{display:block;font-size:11.5px;color:var(--muted);line-height:1.5}
+.acct-row.prime{background:linear-gradient(270deg, rgba(200,247,81,.10), rgba(200,247,81,.02))}
+.acct-row.prime .acct-txt b{color:var(--acc)}
+.acct-row.locked .acct-txt b{color:var(--muted)}
+.acct-lock{display:grid;place-items:center;width:22px;height:22px;color:var(--muted-2)}
+.acct-lock svg{width:15px;height:15px}
+.acct-ok{color:var(--acc);font-weight:800;font-size:15px}
+
+.lock-big{
+  width:64px;height:64px;margin:4px auto 12px;border-radius:20px;display:grid;place-items:center;
+  background:var(--acc-soft);border:1px solid rgba(200,247,81,.24);color:var(--acc);
+}
+.lock-big svg{width:28px;height:28px}
+.ai-card.is-locked{opacity:.94}
+.ai-card.is-locked .ai-badge{background:linear-gradient(150deg,#2b3a48,#1d2a36);color:var(--muted)}

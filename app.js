@@ -129,7 +129,7 @@ async function handlePickedPhoto(input) {
   save();
   render();
   toast('الصورة اتحفظت · ' + entry.t);
-  aiAnalyzeGated(id, blob);
+  if (isPremium()) aiAnalyzeGated(id, blob);
 }
 
 async function paintPhotos() {
@@ -172,17 +172,20 @@ function photoSection() {
 function openPhotoSheet() {
   const today = photosOf(todayKey());
   openSheet(
-    '<h3>صوّر أكلك</h3><p class="sub">الصورة بتتحفظ في سجل النهاردة مع الوقت' + (aiReady() ? '، والـAI بيقرا السعرات والبروتين منها لوحده.' : '.') + '</p>' +
+    '<h3>صوّر أكلك</h3><p class="sub">الصورة بتتحفظ في سجل النهاردة مع الوقت' + (isPremium() && aiReady() ? '، والـAI بيقرا السعرات والبروتين منها لوحده.' : '.') + '</p>' +
     '<button class="btn primary block" data-action="cam">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3l1.4-2h9.2l1.4 2h3v10.5H3z"/><circle cx="12" cy="13.5" r="3.2"/></svg>' +
       'افتح الكاميرا</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="gal">من معرض الصور</button>' +
-    (aiReady()
-      ? '<p class="sub" style="margin-top:14px">تحليل الـAI شغال ✓ — الصورة هتتحلل وتتسجل في يومك.</p>'
-      : '<p class="sub" style="margin-top:14px">' + (aiState() === 'wait' ? 'تحليل الـAI لسه مش متفعّل — بيتظبط على السيرفر. ' : 'تحليل الـAI مش مفعّل. ') +
-        '<button class="link" data-action="open-ai" style="color:var(--acc);font-weight:700">حط مفتاح مجاني</button>' +
-        ' وكل صورة تتقرا لوحدها.</p>') +
+    (!isPremium()
+      ? '<p class="sub" style="margin-top:14px">تحليل الأكل بالـAI محتاج حساب بريميم — الصورة بتتحفظ عادي بدون تحليل. ' +
+        '<button class="link" data-action="open-premium-form" style="color:var(--acc);font-weight:700">سجل بريميم</button></p>'
+      : (aiReady()
+        ? '<p class="sub" style="margin-top:14px">تحليل الـAI شغال ✓ — الصورة هتتحلل وتتسجل في يومك.</p>'
+        : '<p class="sub" style="margin-top:14px">' + (aiState() === 'wait' ? 'تحليل الـAI لسه مش متفعّل — بيتظبط على السيرفر. ' : 'تحليل الـAI مش مفعّل. ') +
+          '<button class="link" data-action="open-ai" style="color:var(--acc);font-weight:700">حط مفتاح مجاني</button>' +
+          ' وكل صورة تتقرا لوحدها.</p>')) +
     (today.length ? '<p class="sub" style="margin-top:8px">صور النهاردة: ' + today.length + ' صورة</p>' : '') +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
@@ -205,7 +208,7 @@ async function openPhotoViewer(id) {
     (entry && entry.pending ? '<p class="note">بيحلل الصورة…</p>' : '') +
     (entry && entry.error ? '<p class="note" style="color:#ff8f6b">' + esc(entry.error) + '</p>' : '') +
     '<div style="height:12px"></div>' +
-    (aiReady() ? '<button class="btn block" data-action="ai-retry" data-id="' + id + '">أعد التحليل</button><div style="height:10px"></div>' : '') +
+    (isPremium() && aiReady() ? '<button class="btn block" data-action="ai-retry" data-id="' + id + '">أعد التحليل</button><div style="height:10px"></div>' : '') +
     '<button class="btn primary block" data-action="close-sheet">تمام</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="del-photo" data-id="' + id + '">امسح الصورة</button>'
@@ -491,6 +494,7 @@ function openConsentSheet(id) {
 }
 
 function aiAnalyzeGated(id, blob) {
+  if (!isPremium()) { openPremiumRequired('تحليل الأكل بالـAI'); return; }
   if (!aiReady()) return;
   if (!(S.ai && S.ai.consent)) { openConsentSheet(id); return; }
   runAnalysis(id, blob);
@@ -534,6 +538,7 @@ function aiPills(a) {
 }
 
 function openAiSheet() {
+  if (!isPremium()) { openPremiumRequired('تحليل الأكل بالـAI'); return; }
   const key = aiKey();
   openSheet(
     '<h3>تحليل الأكل بالـAI</h3>' +
@@ -561,6 +566,7 @@ function openAiSheet() {
 /* ------------------------- التخزين ------------------------- */
 const defaultState = () => ({
   profile: null,
+  account: { premium: false, name: '', since: 0 },
   program: 'arnold',
   days: { arnold: 0, upperlower: 0, ppl: 0 },
   logs: {},
@@ -595,6 +601,24 @@ function addDays(n) {
   return d;
 }
 const round5 = (n) => Math.round(n / 5) * 5;
+
+/* ============================================================
+   الحساب والبريميم — ديمو
+   ⚠️ مهم: اليوزر والباسورد مكتوبين هنا في الكود، والحالة كلها
+   client-side في localStorage. ده mock للعرض بس — مش حماية حقيقية.
+   أي حد يفتح الكود أو الـDevTools يقدر يفعّل البريميم لوحده.
+   الحماية الحقيقية بتحتاج سيرفر يتحقق من الحساب.
+   ============================================================ */
+const PREMIUM_USER = 'Yossef';
+const PREMIUM_PASS = '12345';
+const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+
+function account() {
+  if (!S.account || typeof S.account !== 'object') S.account = { premium: false, name: '', since: 0 };
+  return S.account;
+}
+function isPremium() { return !!account().premium; }
+function accountName() { return account().name || (S.profile && S.profile.name) || 'حسابك'; }
 
 /* ------------------------- الحسابات ------------------------- */
 function targets(profile) {
@@ -689,7 +713,15 @@ function render() {
     mid.innerHTML = '<b>' + num(t.kcal) + '</b><span>من ' + num(tg ? tg.kcal : 0) + '</span>';
   }
   const sub = el('brandSub');
-  if (sub) sub.textContent = S.profile && S.profile.name ? S.profile.name + ' · ' + (S.profile.goal === 'cut' ? 'تنشيف' : S.profile.goal === 'maintain' ? 'ثبات' : 'تضخيم') : 'برنامجك وأكلك';
+  if (sub) {
+    const goalWord = S.profile ? (S.profile.goal === 'cut' ? 'تنشيف' : S.profile.goal === 'maintain' ? 'ثبات' : 'تضخيم') : '';
+    const nm = (S.profile && S.profile.name) || (isPremium() ? accountName() : '');
+    sub.textContent = isPremium()
+      ? (nm ? nm + ' · بريميم ⭐' : 'بريميم ⭐')
+      : (nm ? nm + ' · ' + goalWord : 'برنامجك وأكلك');
+  }
+  const lock = el('anatomyLock');
+  if (lock) lock.hidden = isPremium();
   save();
   paintPhotos();
 }
@@ -708,8 +740,11 @@ function viewHome() {
   return '' +
   '<section class="hero">' +
     '<div class="hero-top">' +
-      '<div class="greet">أهلاً يا ' + esc(S.profile.name || 'بطل') + '<strong>' + (pct >= 100 ? 'وصلت هدف النهاردة 💪' : 'فاضل ' + num(Math.max(0, tg.kcal - t.kcal)) + ' سعرة') + '</strong></div>' +
-      '<span class="goal-tag">' + (S.profile.goal === 'cut' ? 'تنشيف' : S.profile.goal === 'maintain' ? 'ثبات' : 'تضخيم') + '</span>' +
+      '<div class="greet">أهلاً يا ' + esc(S.profile.name || (isPremium() ? accountName() : 'بطل')) + '<strong>' + (pct >= 100 ? 'وصلت هدف النهاردة 💪' : 'فاضل ' + num(Math.max(0, tg.kcal - t.kcal)) + ' سعرة') + '</strong></div>' +
+      '<div class="hero-tags">' +
+        (isPremium() ? '<span class="pill-premium">⭐ بريميم</span>' : '') +
+        '<span class="goal-tag">' + (S.profile.goal === 'cut' ? 'تنشيف' : S.profile.goal === 'maintain' ? 'ثبات' : 'تضخيم') + '</span>' +
+      '</div>' +
     '</div>' +
     '<div class="kcal-block">' +
       ringSvg(pct) +
@@ -757,11 +792,11 @@ function viewHome() {
   '</section>' +
 
   '<section class="section">' +
-    '<div class="card ai-card" data-action="open-ai">' +
+    '<div class="card ai-card' + (isPremium() ? '' : ' is-locked') + '" data-action="open-ai">' +
       '<div class="ai-badge">AI</div>' +
-      '<div class="ai-txt"><b>' + (aiReady() ? 'تحليل الأكل بالـAI مفعّل' : (aiState() === 'wait' ? 'تحليل الأكل بالـAI — لسه مش متفعّل' : 'تحليل الأكل بالـAI')) + '</b>' +
-        '<span>' + (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك — من غير أي مفتاح.' : (aiState() === 'wait' ? 'بيتظبط على السيرفر. جرّب بعد شوية.' : 'التحليل مش متاح دلوقتي.')) + '</span></div>' +
-      '<span class="chev">‹</span>' +
+      '<div class="ai-txt"><b>' + (!isPremium() ? 'تحليل الأكل بالـAI' : (aiReady() ? 'تحليل الأكل بالـAI مفعّل' : (aiState() === 'wait' ? 'تحليل الأكل بالـAI — لسه مش متفعّل' : 'تحليل الأكل بالـAI'))) + '</b>' +
+        '<span>' + (!isPremium() ? 'محتاج حساب بريميم' : (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك — من غير أي مفتاح.' : (aiState() === 'wait' ? 'بيتظبط على السيرفر. جرّب بعد شوية.' : 'التحليل مش متاح دلوقتي.'))) + '</span></div>' +
+      (isPremium() ? '<span class="chev">‹</span>' : '<span class="acct-lock">' + LOCK_SVG + '</span>') +
     '</div>' +
   '</section>' +
 
@@ -999,6 +1034,64 @@ function openProfileSheet() {
   updatePreview();
 }
 
+/* ------------------------- شيت الحساب والبريميم ------------------------- */
+function acctRow(o) {
+  return '<button class="acct-row' + (o.prime ? ' prime' : '') + (o.locked ? ' locked' : '') + '" data-action="' + o.action + '">' +
+    '<span class="acct-txt"><b>' + o.title + '</b><span>' + o.sub + '</span></span>' +
+    (o.locked ? '<span class="acct-lock">' + LOCK_SVG + '</span>' : '<span class="chev">‹</span>') +
+  '</button>';
+}
+
+function openAccountSheet() {
+  const on = isPremium();
+  const name = accountName();
+  const initial = esc((name || 'Y').trim().charAt(0));
+  openSheet(
+    '<div class="acct-head">' +
+      '<div class="acct-ava' + (on ? ' premium' : '') + '">' + (on ? '⭐' : initial) + '</div>' +
+      '<div class="acct-id"><b>' + esc(name) + '</b>' +
+        '<span class="acct-state' + (on ? ' on' : '') + '">' + (on ? 'بريميم' : 'حساب عادي') + '</span></div>' +
+    '</div>' +
+    '<div class="acct-group">' +
+      (on
+        ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح والمجسم وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
+        : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح والمجسم وتحليل الأكل بالـAI' })) +
+      acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
+      acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
+      acctRow({ action: 'open-3d', title: 'المجسم 3D', sub: 'جسم بيتحرك مع كل تمرين', locked: !on }) +
+      acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
+    '</div>' +
+    (on ? '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' : '') +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
+}
+
+function openPremiumForm() {
+  openSheet(
+    '<h3>سجل بحساب بريميم</h3>' +
+    '<p class="sub">ادخل اليوزر والباسورد بتاع حسابك عشان تفتح التشريح والمجسم وتحليل الأكل بالـAI.</p>' +
+    '<div class="field"><label>اليوزر</label><input id="pUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="اكتب اليوزر"></div>' +
+    '<div class="field"><label>الباسورد</label><input id="pPass" type="password" dir="ltr" autocomplete="current-password" placeholder="•••••"></div>' +
+    '<p class="note" id="pErr" style="color:var(--fat);margin:-4px 0 12px;display:none">اليوزر أو الباسورد غلط — جرّب تاني.</p>' +
+    '<button class="btn primary block" data-action="premium-login">دخول</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+  setTimeout(() => { const u = el('pUser'); if (u) u.focus(); }, 120);
+}
+
+function openPremiumRequired(feature) {
+  openSheet(
+    '<div class="lock-big">' + LOCK_SVG + '</div>' +
+    '<h3 style="text-align:center">محتاج حساب بريميم</h3>' +
+    '<p class="sub" style="text-align:center">' + (feature ? esc(feature) + ' متاح مع بريميم.' : 'المحتوى ده متاح مع بريميم.') + ' سجل دخول بحسابك وافتحه على طول.</p>' +
+    '<button class="btn primary block" data-action="open-premium-form">سجل بحساب بريميم</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">مش دلوقتي</button>'
+  );
+}
+
 let draftProfile = null;
 function readDraft() {
   const g = (id) => (el(id) ? el(id).value.trim() : '');
@@ -1025,6 +1118,7 @@ function updatePreview() {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-action]');
   if (!t) return;
+  if (t.tagName === 'A') e.preventDefault();
   const a = t.dataset.action;
 
   if (a === 'close-sheet') { closeSheet(); return; }
@@ -1036,7 +1130,30 @@ document.addEventListener('click', (e) => {
   if (a === 'gal') { const i = el('galInput'); if (i) i.click(); closeSheet(); return; }
   if (a === 'open-photo-view') { openPhotoViewer(t.dataset.id); return; }
   if (a === 'del-photo') { deletePhoto(t.dataset.id); return; }
-  if (a === 'open-ai') { openAiSheet(); return; }
+  if (a === 'open-ai') { if (!isPremium()) { openPremiumRequired('تحليل الأكل بالـAI'); return; } openAiSheet(); return; }
+  if (a === 'open-account') { openAccountSheet(); return; }
+  if (a === 'open-premium-form') { openPremiumForm(); return; }
+  if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } location.href = './gym-muscles/'; return; }
+  if (a === 'open-3d') { if (!isPremium()) { openPremiumRequired('المجسم 3D'); return; } location.href = './gym3d/'; return; }
+  if (a === 'premium-login') {
+    const u = (el('pUser') ? el('pUser').value.trim() : '');
+    const pw = (el('pPass') ? el('pPass').value : '');
+    if (u.toLowerCase() === PREMIUM_USER.toLowerCase() && pw === PREMIUM_PASS) {
+      S.account = { premium: true, name: PREMIUM_USER, since: Date.now() };
+      save(); closeSheet(); render();
+      toast('أهلاً يا ' + PREMIUM_USER + ' — بريميم اتفعّل ⭐');
+    } else {
+      const err = el('pErr'); if (err) err.style.display = 'block';
+      toast('اليوزر أو الباسورد غلط');
+    }
+    return;
+  }
+  if (a === 'logout') {
+    S.account = { premium: false, name: '', since: 0 };
+    save(); closeSheet(); render();
+    toast('اتسجلت خروج — رجعنا للحساب العادي');
+    return;
+  }
   if (a === 'ai-retry') { aiAnalyzeGated(t.dataset.id); return; }
   if (a === 'ai-consent-ok') { S.ai.consent = true; save(); closeSheet(); runAnalysis(t.dataset.id); return; }
   if (a === 'ai-save') {
@@ -1119,6 +1236,14 @@ document.addEventListener('click', (e) => {
   }
 });
 
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id !== 'pUser' && e.target.id !== 'pPass') return;
+  e.preventDefault();
+  const b = document.querySelector('[data-action="premium-login"]');
+  if (b) b.click();
+});
+
 document.addEventListener('input', (e) => {
   if (e.target.id === 'foodSearch') {
     S.ui.query = e.target.value;
@@ -1138,7 +1263,7 @@ document.querySelectorAll('.tab').forEach((b) => {
     window.scrollTo(0, 0);
   });
 });
-el('btnProfile').addEventListener('click', () => { draftProfile = S.profile ? Object.assign({}, S.profile) : { goal: 'bulk', activity: 'mid' }; openProfileSheet(); });
+el('btnProfile').addEventListener('click', () => { openAccountSheet(); });
 
 /* ------------------------- PWA ------------------------- */
 el('camInput').addEventListener('change', () => handlePickedPhoto(el('camInput')));
@@ -1154,4 +1279,9 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 /* أول تشغيل: نفتح بياناتك على طول */
 render();
 checkAiServer();
-if (!S.profile) { setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 400); }
+/* جاي من صفحة مقفولة؟ (#premium) نفتح فورم البريميم على طول */
+if (location.hash === '#premium') {
+  history.replaceState(null, '', location.pathname + location.search);
+  setTimeout(openPremiumForm, 300);
+}
+if (!S.profile) { setTimeout(() => { if (!el('sheetWrap').hidden) return; draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 400); }
