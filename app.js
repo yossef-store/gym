@@ -1054,11 +1054,10 @@ function openAccountSheet() {
     '</div>' +
     '<div class="acct-group">' +
       (on
-        ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح والمجسم وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
-        : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح والمجسم وتحليل الأكل بالـAI' })) +
+        ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
+        : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح وتحليل الأكل بالـAI' })) +
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
-      acctRow({ action: 'open-3d', title: 'المجسم 3D', sub: 'جسم بيتحرك مع كل تمرين', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
     '</div>' +
     (on ? '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' : '') +
@@ -1070,7 +1069,7 @@ function openAccountSheet() {
 function openPremiumForm() {
   openSheet(
     '<h3>سجل بحساب بريميم</h3>' +
-    '<p class="sub">ادخل اليوزر والباسورد بتاع حسابك عشان تفتح التشريح والمجسم وتحليل الأكل بالـAI.</p>' +
+    '<p class="sub">ادخل اليوزر والباسورد بتاع حسابك عشان تفتح التشريح وتحليل الأكل بالـAI.</p>' +
     '<div class="field"><label>اليوزر</label><input id="pUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="اكتب اليوزر"></div>' +
     '<div class="field"><label>الباسورد</label><input id="pPass" type="password" dir="ltr" autocomplete="current-password" placeholder="•••••"></div>' +
     '<p class="note" id="pErr" style="color:var(--fat);margin:-4px 0 12px;display:none">اليوزر أو الباسورد غلط — جرّب تاني.</p>' +
@@ -1134,7 +1133,6 @@ document.addEventListener('click', (e) => {
   if (a === 'open-account') { openAccountSheet(); return; }
   if (a === 'open-premium-form') { openPremiumForm(); return; }
   if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } location.href = './gym-muscles/'; return; }
-  if (a === 'open-3d') { if (!isPremium()) { openPremiumRequired('المجسم 3D'); return; } location.href = './gym3d/'; return; }
   if (a === 'premium-login') {
     const u = (el('pUser') ? el('pUser').value.trim() : '');
     const pw = (el('pPass') ? el('pPass').value : '');

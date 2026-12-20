@@ -26,7 +26,7 @@
     </a>
     <div class="titles">
       <strong>تشريح التمرين</strong>
-      <span id="hint">دوس على أي عضلة في الجسم</span>
+      <span id="hint">دوس على العضلة اللي عايز تشوف تمارينها</span>
     </div>
     <button class="flip" id="flip" aria-label="اقلب الجسم">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4.5V9h-4.5"/></svg>
@@ -49,10 +49,19 @@
 
   <div class="chips" id="chips" aria-label="قائمة العضلات"></div>
 
-  <div class="sheet-wrap" id="sheetWrap" hidden>
-    <div class="sheet-backdrop" data-action="close"></div>
-    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="mName"></div>
-  </div>
+  <section class="panel" id="panel">
+    <div class="panel-head" id="panelHead">
+      <h2 id="mName">اختار عضلة</h2>
+      <div class="en" id="mEn"></div>
+      <p class="tag" id="mTag">دوس على أي عضلة في الرسمة فوق.</p>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="فلتر المعدات"></div>
+    <div class="exlist" id="exlist"></div>
+    <p class="foot-note">
+      الفيديوهات من قنوات يوتيوب الأصلية ومدمجة بشكل رسمي.<br>
+      الرسمة من تصميم التطبيق.
+    </p>
+  </section>
 
 </div>
 
