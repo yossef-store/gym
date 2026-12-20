@@ -266,12 +266,59 @@ function parseJsonLoose(text) {
 }
 
 function aiErrorText(status) {
-  if (status === 400) return 'المفتاح مش مقبول — اتأكد إنك ناسخه كامل من Google AI Studio.';
-  if (status === 401 || status === 403) return 'المفتاح مش مسموح، أو الـAPI مش مفعّل على المشروع.';
+  if (status === 400) return 'المفتاح مش مقبول (400) — اتأكد إنك ناسخه كامل من Google AI Studio.';
+  if (status === 401) return 'جوجل رفضت المفتاح (401). لو مفتاحك بيبدأ بـ AQ. جرّب تعمله مفتاح جديد من AI Studio أو تنسخه تاني من نفس الصفحة.';
+  if (status === 403) return 'المفتاح مش مسموح، أو الـAPI مقفول على المشروع (403).';
   if (status === 429) return 'وصلت حد الاستخدام المجاني. استنى دقيقة وجرّب تاني.';
   if (status === 404) return 'الموديل مش متاح للمفتاح ده.';
   if (status >= 500) return 'سيرفر جوجل مش متاح دلوقتي. جرّب بعد شوية.';
   return 'التحليل مشي غلط (' + status + ').';
+}
+
+/* مفتاح AI Studio ممكن يطلع من نوعين:
+   - مفتاح عادي (AIza...) → x-goog-api-key
+   - authorization key (AQ....) → بعض الحسابات بترفضه في الهيدر العادي،
+     فبنجرب كذا طريقة توقيع ورا بعض بدل ما نوقف.
+   الطرق: header → Bearer على نفس المسار → واجهة OpenAI المتوافقة. */
+function aiRequestBody(data) {
+  return JSON.stringify({
+    contents: [{ role: 'user', parts: [{ text: AI_PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: data } }] }],
+    generationConfig: { temperature: 0.2 }
+  });
+}
+
+function aiRequest(mode, model, key, data) {
+  if (mode === 'openai') {
+    return fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({
+        model: model,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: AI_PROMPT },
+          { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + data } }
+        ] }]
+      })
+    });
+  }
+  const headers = { 'Content-Type': 'application/json' };
+  if (mode === 'bearer') headers['Authorization'] = 'Bearer ' + key;
+  else headers['x-goog-api-key'] = key;
+  return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'POST', headers: headers, body: aiRequestBody(data)
+  });
+}
+
+function aiReplyText(mode, json) {
+  if (mode === 'openai') {
+    const c = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
+    if (typeof c === 'string') return c;
+    if (Array.isArray(c)) return c.map((part) => (part && part.text) || '').join('');
+    return '';
+  }
+  const cand = json && json.candidates && json.candidates[0];
+  if (!cand || !cand.content || !cand.content.parts) return '';
+  return cand.content.parts.map((part) => part.text || '').join('');
 }
 
 async function aiAnalyze(blob) {
@@ -280,31 +327,41 @@ async function aiAnalyze(blob) {
   const dataUrl = await blobToDataURL(blob);
   const data = String(dataUrl).split(',')[1] || '';
   const models = [S.ai.model].filter(Boolean).concat(AI_MODELS.filter((m) => m !== S.ai.model));
-  for (const model of models) {
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: AI_PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: data } }] }],
-        generationConfig: { temperature: 0.2 }
-      })
-    });
-    if (res.status === 404) continue;                       // الموديل مش موجود: جرّب اللي بعده
-    if (!res.ok) {
-      const err = new Error(aiErrorText(res.status));
-      err.status = res.status;
-      throw err;
+  const modes = [S.ai.mode].filter(Boolean).concat(['header', 'bearer', 'openai'].filter((m) => m !== S.ai.mode));
+  let lastStatus = 0;
+
+  for (const mode of modes) {
+    let authBlocked = false;
+    for (const model of models) {
+      let res;
+      try {
+        res = await aiRequest(mode, model, key, data);
+      } catch (netErr) {
+        const e = new Error('الطلب مش وصل لجوجل. اتأكد من النت وجرّب تاني.');
+        e.status = 0;
+        throw e;
+      }
+      if (res.status === 404) { lastStatus = 404; continue; }        // الموديل مش موجود: جرّب اللي بعده
+      if (res.status === 401 || res.status === 403) {                // نوع المفتاح: جرّب طريقة توقيع تانية
+        lastStatus = res.status; authBlocked = true; break;
+      }
+      if (!res.ok) {
+        const e = new Error(aiErrorText(res.status));
+        e.status = res.status;
+        throw e;
+      }
+      const json = await res.json();
+      const parsed = parseJsonLoose(aiReplyText(mode, json));
+      if (!parsed) throw new Error('مقدرتش أقرا رد الموديل. جرّب صورة أوضح.');
+      S.ai.model = model; S.ai.mode = mode; save();
+      return parsed;
     }
-    const json = await res.json();
-    const cand = (json.candidates && json.candidates[0]) || null;
-    const text = cand && cand.content && cand.content.parts
-      ? cand.content.parts.map((part) => part.text || '').join('') : '';
-    const parsed = parseJsonLoose(text);
-    if (!parsed) throw new Error('مقدرتش أقرا رد الموديل. جرّب صورة أوضح.');
-    S.ai.model = model; save();
-    return parsed;
+    if (!authBlocked && lastStatus !== 404) break;
   }
-  const e = new Error(aiErrorText(404)); e.status = 404; throw e;
+
+  const e = new Error(aiErrorText(lastStatus || 404));
+  e.status = lastStatus || 404;
+  throw e;
 }
 
 function normalizeAnalysis(a) {
@@ -387,6 +444,7 @@ function openAiSheet() {
     '<p class="note" style="margin:-4px 0 14px">تجيب المفتاح مجانًا من ' +
       '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">Google AI Studio</a>' +
       ' — من غير بطاقة. الخطة المجانية كفاية للاستخدام الشخصي.</p>' +
+    '<p class="note" style="margin:-6px 0 14px">المفتاح اللي بيبدأ بـ AQ. مقبول عادي. لو ظهر خطأ 401 جرّب تعمل مفتاح جديد من نفس الصفحة.</p>' +
     '<button class="btn primary block" data-action="ai-save">احفظ المفتاح</button>' +
     (key ? '<div style="height:10px"></div><button class="btn ghost block" data-action="ai-clear">امسح المفتاح</button>' : '') +
     '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>' +
@@ -403,7 +461,7 @@ const defaultState = () => ({
   logs: {},
   sets: {},
   photos: {},
-  ai: { key: '', model: '' },
+  ai: { key: '', model: '', mode: '' },
   ui: { tab: 'home', foodCat: 'الكل', query: '' }
 });
 
@@ -881,7 +939,7 @@ document.addEventListener('click', (e) => {
     S.ai.key = v; save(); closeSheet(); render(); toast('المفتاح اتحفظ ✓');
     return;
   }
-  if (a === 'ai-clear') { S.ai.key = ''; S.ai.model = ''; save(); closeSheet(); render(); toast('المفتاح اتمسح'); return; }
+  if (a === 'ai-clear') { S.ai.key = ''; S.ai.model = ''; S.ai.mode = ''; save(); closeSheet(); render(); toast('المفتاح اتمسح'); return; }
   if (a === 'go-workout') { S.ui.tab = 'workout'; render(); window.scrollTo(0, 0); return; }
   if (a === 'go-food') { S.ui.tab = 'food'; render(); return; }
   if (a === 'edit-profile') { draftProfile = S.profile ? Object.assign({}, S.profile) : { goal: 'bulk', activity: 'mid' }; openProfileSheet(); return; }
