@@ -4,6 +4,7 @@
   "description": "برامج تمرين جاهزة، وقاعدة أكل مصري بالسعرات، وحساب يومي للسعرات والبروتين.",
   "lang": "ar",
   "dir": "rtl",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
