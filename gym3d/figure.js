@@ -6,7 +6,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
    ومن الـ hips الفخدين والسمانة والرجل. */
 
 export const REST = {
-  rootY: 0, rootZ: 0, rootRX: 0, rootRY: 0,
+  rootY: 0, rootZ: 0, rootX: 0, rootRX: 0, rootRY: 0,
   hips: [0, 0, 0],
   spine: [0, 0, 0],
   chest: [0, 0, 0],
@@ -189,6 +189,7 @@ export function applyPose(rig, p) {
   const pose = Object.assign({}, REST, p || {});
   rig.root.position.y = pose.rootY || 0;
   rig.root.position.z = pose.rootZ || 0;
+  rig.root.position.x = pose.rootX || 0;
   rig.root.rotation.order = 'YXZ';
   rig.root.rotation.x = pose.rootRX || 0;
   rig.root.rotation.y = pose.rootRY || 0;

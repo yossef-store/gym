@@ -230,7 +230,7 @@ function resize() {
 let camDist = 3.3;
 function fitCamera() {
   const a = camera.aspect;
-  camDist = a < 0.7 ? 4.0 : a < 0.95 ? 3.5 : a < 1.3 ? 3.2 : 2.9;
+  camDist = a < 0.7 ? 4.1 : a < 0.95 ? 3.65 : a < 1.3 ? 3.3 : 3.0;
 }
 resize();
 window.addEventListener('resize', resize);
@@ -250,8 +250,8 @@ function tick() {
   turntable.rotation.y = state.rotY;
 
   // كاميرا: ترتفع لفوق لما الشيت يفتح
-  camera.position.set(0, 1.06 + state.tilt, camDist);
-  camera.lookAt(0, 1.0, 0);
+  camera.position.set(0, 1.12 + state.tilt, camDist);
+  camera.lookAt(0, 1.04, 0);
 
   if (frozen !== null && currentEx) {
     applyPose(fig.rig, poseAt(EX[currentEx], frozen));
