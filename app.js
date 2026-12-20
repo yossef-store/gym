@@ -172,7 +172,7 @@ function photoSection() {
 function openPhotoSheet() {
   const today = photosOf(todayKey());
   openSheet(
-    '<h3>صوّر أكلك</h3><p class="sub">الصورة بتتحفظ في سجل النهاردة مع الوقت. تحليل السعرات من الصورة بالـAI لسه مش متاح.</p>' +
+    '<h3>صوّر أكلك</h3><p class="sub">الصورة بتتحفظ في سجل النهاردة مع الوقت' + (aiReady() ? '، والـAI بيقرا السعرات والبروتين منها لوحده.' : '.') + '</p>' +
     '<button class="btn primary block" data-action="cam">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5h3l1.4-2h9.2l1.4 2h3v10.5H3z"/><circle cx="12" cy="13.5" r="3.2"/></svg>' +
       'افتح الكاميرا</button>' +
@@ -253,7 +253,12 @@ const AI_PROMPT = [
 ].join('\n');
 
 function aiKey() { return ((S.ai && S.ai.key) || '').trim(); }
-function aiReady() { return aiKey().length > 10; }
+
+/* البروكسي بتاعنا (Cloudflare Worker): المفتاح على السيرفر، مش في الكود
+   ولا على التليفون. لو المستخدم حط مفتاحه بنفسه، بنستخدمه هو ونتجاهل البروكسي. */
+const AI_PROXY = 'https://gym-ai.yossefgg6688.workers.dev';
+function aiProxy() { return /^https:\/\/[^\s]+$/.test(AI_PROXY) ? AI_PROXY : ''; }
+function aiReady() { return aiKey().length > 10 || !!aiProxy(); }
 
 function parseJsonLoose(text) {
   if (!text) return null;
@@ -321,11 +326,49 @@ function aiReplyText(mode, json) {
   return cand.content.parts.map((part) => part.text || '').join('');
 }
 
+function proxyErrorText(status) {
+  if (status === 413) return 'الصورة كبيرة على التحليل. جرّب صورة تانية.';
+  if (status === 429) return 'التحليل وصل حده النهاردة. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
+  if (status === 503) return 'التحليل مش متظبط على السيرفر لسه.';
+  if (status === 400) return 'الصورة مش واضحة للموديل. جرّب صورة تانية.';
+  if (status === 401 || status === 403) return 'السيرفر مش قادر يدخل على جوجل دلوقتي.';
+  if (status >= 500) return 'سيرفر التحليل مش متاح دلوقتي. جرّب بعد شوية.';
+  return aiErrorText(status);
+}
+
+/* التحليل من غير مفتاح المستخدم: الصورة بتروح للبروكسي بتاعنا،
+   والبروكسي هو اللي بيكلم جوجل بالمفتاح المخزّن عنده. */
+async function aiAnalyzeProxy(data) {
+  let res;
+  try {
+    res = await fetch(aiProxy(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: data })
+    });
+  } catch (netErr) {
+    const e = new Error('الطلب مش وصل للسيرفر. اتأكد من النت وجرّب تاني.');
+    e.status = 0;
+    throw e;
+  }
+  if (!res.ok) {
+    const e = new Error(proxyErrorText(res.status));
+    e.status = res.status;
+    throw e;
+  }
+  const json = await res.json();
+  const parsed = parseJsonLoose(json && json.text);
+  if (!parsed) throw new Error('مقدرتش أقرا رد الموديل. جرّب صورة أوضح.');
+  if (json && json.model) { S.ai.model = json.model; save(); }
+  return parsed;
+}
+
 async function aiAnalyze(blob) {
   const key = aiKey();
-  if (!key) { const e = new Error('مفيش مفتاح'); e.status = 0; throw e; }
+  if (!key && !aiProxy()) { const e = new Error('التحليل مش متاح'); e.status = 0; throw e; }
   const dataUrl = await blobToDataURL(blob);
   const data = String(dataUrl).split(',')[1] || '';
+  if (!key) return aiAnalyzeProxy(data);
   const models = [S.ai.model].filter(Boolean).concat(AI_MODELS.filter((m) => m !== S.ai.model));
   const modes = [S.ai.mode].filter(Boolean).concat(['header', 'bearer', 'openai'].filter((m) => m !== S.ai.mode));
   let lastStatus = 0, authStatus = 0;
@@ -448,13 +491,17 @@ function openAiSheet() {
   const key = aiKey();
   openSheet(
     '<h3>تحليل الأكل بالـAI</h3>' +
-    '<p class="sub">الصورة بتتبعت لجوجل (Gemini) ويرجع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك. المفتاح بيتحفظ على تلفونك بس — مش في الكود ولا على أي سيرفر بتاعنا.</p>' +
-    '<div class="field"><label>مفتاح Gemini API</label>' +
+    '<p class="sub">' + (aiProxy()
+      ? 'التحليل شغال من غير أي مفتاح. الصورة بتروح لسيرفرنا الصغير، وهو بيكلم جوجل (Gemini) ويرجّع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك.'
+      : 'الصورة بتتبعت لجوجل (Gemini) ويرجع اسم الأكل والسعرات والبروتين، ويتحفظوا في يومك.') + '</p>' +
+    '<div class="field"><label>مفتاح Gemini API (اختياري)</label>' +
       '<input id="aiKeyInput" type="text" dir="ltr" autocomplete="off" spellcheck="false" placeholder="AIza..." value="' + esc(key) + '"></div>' +
     '<p class="note" style="margin:-4px 0 14px">تجيب المفتاح مجانًا من ' +
       '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--acc);font-weight:700">Google AI Studio</a>' +
       ' — من غير بطاقة. الخطة المجانية كفاية للاستخدام الشخصي.</p>' +
-    '<p class="note" style="margin:-6px 0 14px">المفتاح اللي بيبدأ بـ AQ. مقبول عادي. لو ظهر خطأ 401 جرّب تعمل مفتاح جديد من نفس الصفحة.</p>' +
+    '<p class="note" style="margin:-6px 0 14px">' + (aiProxy()
+      ? 'مش محتاج تحط حاجة. الخانة دي اختيارية لو عايز تستخدم مفتاحك انت بدل مفتاح التطبيق.'
+      : 'المفتاح اللي بيبدأ بـ AQ. مقبول عادي. لو ظهر خطأ 401 جرّب تعمل مفتاح جديد من نفس الصفحة.') + '</p>' +
     '<button class="btn primary block" data-action="ai-save">احفظ المفتاح</button>' +
     (key ? '<div style="height:10px"></div><button class="btn ghost block" data-action="ai-clear">امسح المفتاح</button>' : '') +
     '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>' +
@@ -665,7 +712,7 @@ function viewHome() {
     '<div class="card ai-card" data-action="open-ai">' +
       '<div class="ai-badge">AI</div>' +
       '<div class="ai-txt"><b>' + (aiReady() ? 'تحليل الأكل بالـAI مفعّل' : 'تحليل الأكل بالـAI') + '</b>' +
-        '<span>' + (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك.' : 'حط مفتاح Gemini المجاني مرة واحدة، وكل صورة تتقرا لوحدها.') + '</span></div>' +
+        '<span>' + (aiReady() ? 'كل صورة بتتحلل لوحدها وبتتسجل في يومك — من غير أي مفتاح.' : 'التحليل مش متاح دلوقتي.') + '</span></div>' +
       '<span class="chev">‹</span>' +
     '</div>' +
   '</section>' +
