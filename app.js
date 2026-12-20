@@ -320,11 +320,11 @@ function viewFood() {
     '</div>' +
     '<div class="chips" style="margin-bottom:12px">' + catChips + '</div>' +
     (list.length ? list.map((f) =>
-      '<div class="food-row" data-action="open-food" data-id="' + f.id + '">' +
-        '<div class="add-dot">+</div>' +
-        '<div class="food-main"><b>' + esc(f.n) + '</b><span>' + esc(f.p) + ' · بروتين ' + f.pro + ' جم</span></div>' +
-        '<div class="food-kcal">' + f.kcal + '<small>سعرة</small></div>' +
-      '</div>').join('')
+      '<button class="food-row" data-action="open-food" data-id="' + f.id + '">' +
+        '<span class="add-dot">+</span>' +
+        '<span class="food-main"><b>' + esc(f.n) + '</b><span>' + esc(f.p) + ' · بروتين ' + f.pro + ' جم</span></span>' +
+        '<span class="food-kcal">' + f.kcal + '<small>سعرة</small></span>' +
+      '</button>').join('')
       : '<div class="empty"><b>مفيش نتيجة</b>جرّب كلمة تانية زي «فول» أو «رز».</div>') +
   '</section>' +
 
