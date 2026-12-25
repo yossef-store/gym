@@ -838,7 +838,7 @@ function viewHome() {
   const t = dayTotals(todayKey());
   const pct = tg.kcal ? Math.round((t.kcal / tg.kcal) * 100) : 0;
   const prog = PROGRAMS[S.program];
-  const dayIdx = S.days[S.program] || 0;
+  const dayIdx = dayIndex();
   const day = prog.days[dayIdx];
   const dp = dayProgress(S.program, dayIdx, todayKey());
   const meals = logOf(todayKey()).slice(-3).reverse();
@@ -945,9 +945,20 @@ function viewWelcome() {
   '</div></section>';
 }
 
+/* رقم اليوم المختار — لو البرنامج اتغير عدد أيامه (زي ما شيلنا سفلي ٢)
+   منرجّع لأول يوم بدل ما الشاشة تبوظ */
+function dayIndex() {
+  const prog = PROGRAMS[S.program];
+  const n = (prog && prog.days) ? prog.days.length : 0;
+  if (!n) return 0;
+  let i = parseInt(S.days[S.program], 10);
+  if (!(i >= 0) || i >= n) { i = 0; S.days[S.program] = 0; }
+  return i;
+}
+
 function viewWorkout() {
   const prog = PROGRAMS[S.program];
-  const dayIdx = S.days[S.program] || 0;
+  const dayIdx = dayIndex();
   const day = prog.days[dayIdx];
   const sets = setsOf(todayKey());
   const dp = dayProgress(S.program, dayIdx, todayKey());
