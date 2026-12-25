@@ -189,11 +189,25 @@ ol,ul{padding:0;list-style:none}
 
 .foot-note{font-size:11px;color:var(--muted);text-align:center;margin:18px 4px 0;line-height:1.7}
 
-/* ---------- الرسمة (صورة تشريح حقيقية + تلوين العضلة) ---------- */
-.figbox{position:relative;height:100%;display:flex;justify-content:center}
-.figimg{height:100%;width:auto;max-width:100%;display:block;user-select:none;-webkit-user-drag:none}
-.tints{position:absolute;inset:0}
-.tint{position:absolute;pointer-events:none;opacity:0;transition:opacity .16s ease}
-.tint.on{opacity:1}
-.stage{height:min(60vh,560px)}
-.credit{font-size:10px;color:rgba(255,255,255,.28);text-align:center;margin:10px 16px 0;line-height:1.6}
+/* ---------- الرسمة (صورة تشريح + ماسك لكل عضلة) ---------- */
+.stage{height:min(62vh,600px);padding:8px 6px 0}
+.figlayer{position:relative;height:100%;max-width:100%;display:flex;align-items:center;justify-content:center}
+.figimg{
+  height:100%;width:auto;max-width:100%;display:block;user-select:none;-webkit-user-drag:none;
+  filter:drop-shadow(0 20px 44px rgba(0,0,0,.6));
+  transition:filter .26s ease;
+}
+.figimg.dim{filter:brightness(.66) saturate(.86) drop-shadow(0 20px 44px rgba(0,0,0,.6))}
+.tint{
+  position:absolute;pointer-events:none;opacity:0;transition:opacity .18s ease;
+  filter:drop-shadow(0 0 5px rgba(200,247,81,.6)) drop-shadow(0 0 15px rgba(200,247,81,.3));
+}
+.tint.on{opacity:1;animation:pop .3s ease}
+@keyframes pop{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}
+.pin{
+  position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;
+  background:#c8f751;pointer-events:none;
+  box-shadow:0 0 0 3px rgba(200,247,81,.22),0 0 16px rgba(200,247,81,.85);
+}
+.pin[hidden]{display:none}
+.picked .dot{opacity:.45}

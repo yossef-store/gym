@@ -1,5 +1,5 @@
-import { FIG } from './figure.js?v=3';
-import { MUSCLES, VIEWS } from './data.js';
+import { FIG } from './figure.js?v=5';
+import { MUSCLES } from './data.js?v=5';
 
 const $ = (s, r = document) => r.querySelector(s);
 const stage = $('#stage');
@@ -7,7 +7,6 @@ const figFront = $('#figFront');
 const figBack = $('#figBack');
 const chips = $('#chips');
 const picked = $('#picked');
-const hint = $('#hint');
 const panel = $('#panel');
 const panelHead = $('#panelHead');
 const filters = $('#filters');
@@ -16,31 +15,68 @@ const exlist = $('#exlist');
 let view = 'front';
 let selected = null;
 let eq = 'all';
+let pinAt = null;
+
+const VIEW_AR = { front: 'من قدام', back: 'من ورا' };
 
 /* ---------------- build the two figures ---------------- */
-function buildFigure(host, data) {
-  const key = data.src.split('/').pop().replace('.png', '');
+function buildFigure(host, data, v) {
   const tints = Object.entries(data.groups).map(([id, g]) => {
     const [x, y, w, h] = g.t;
-    return `<img class="tint" data-m="${id}" src="img/tint_${key}_${id}.png" alt=""
+    return `<img class="tint" data-m="${id}" src="img/m_${v}_${id}.png" alt=""
       style="left:${x}%;top:${y}%;width:${w}%;height:${h}%">`;
   }).join('');
-  host.innerHTML = `<div class="figbox"><img class="figimg" src="${data.src}" alt="رسمة تشريح عضلات الجسم"><div class="tints">${tints}</div></div>`;
+  host.innerHTML = `<div class="figlayer">
+      <img class="figimg" src="${data.src}" alt="رسمة تشريح عضلات الجسم" draggable="false">
+      ${tints}
+      <span class="pin" hidden></span>
+    </div>`;
 }
-buildFigure(figFront, FIG.front);
-buildFigure(figBack, FIG.back);
+buildFigure(figFront, FIG.front, 'front');
+buildFigure(figBack, FIG.back, 'back');
 
-function hitTest(data, fx, fy) {
-  let best = null, area = Infinity;
+/* ---------------- masks for precise tapping ---------------- */
+const MASKS = {};
+function loadMasks(v) {
+  const data = FIG[v];
   for (const [id, g] of Object.entries(data.groups)) {
-    for (const [x0, y0, x1, y1] of g.hits) {
-      if (fx >= x0 && fx <= x1 && fy >= y0 && fy <= y1) {
-        const a = (x1 - x0) * (y1 - y0);
-        if (a < area) { area = a; best = id; }
-      }
-    }
+    const key = v + ':' + id;
+    if (MASKS[key] !== undefined) continue;
+    MASKS[key] = null;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const cx = c.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(img, 0, 0);
+      MASKS[key] = { c, cx, w: c.width, h: c.height, g };
+    };
+    img.src = `img/m_${v}_${id}.png`;
   }
-  return best;
+}
+loadMasks('front'); loadMasks('back');
+
+function hitTest(v, fx, fy) {
+  let best = null, bestA = Infinity;
+  for (const [id, g] of Object.entries(FIG[v].groups)) {
+    const [x, y, w, h] = g.t;
+    if (fx < x || fx > x + w || fy < y || fy > y + h) continue;
+    const m = MASKS[v + ':' + id];
+    if (!m) { if (g.a < bestA) { bestA = g.a; best = id; } continue; }
+    const px = Math.round((fx - x) / w * m.w);
+    const py = Math.round((fy - y) / h * m.h);
+    if (px < 0 || py < 0 || px >= m.w || py >= m.h) continue;
+    const d = m.cx.getImageData(px, py, 1, 1).data;
+    if (d[3] > 40 && g.a < bestA) { bestA = g.a; best = id; }
+  }
+  if (best) return best;
+  // fallback: أقرب عضلة في نفس المنطقة لو الدوس طلع بره الحدود
+  let near = null, nd = 7;
+  for (const [id, g] of Object.entries(FIG[v].groups)) {
+    const d = Math.hypot(g.c[0] - fx, (g.c[1] - fy) * 0.6);
+    if (d < nd) { nd = d; near = id; }
+  }
+  return near;
 }
 
 const THUMB = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -55,12 +91,14 @@ const EQ = [
   ['machine', 'آلة']
 ];
 const EQ_LABEL = Object.fromEntries(EQ);
-
 const countBy = (list, key) => list.filter(ex => ex.eq === key).length;
 
 /* ---------------- chips ---------------- */
+function chipsFor(v) {
+  return Object.keys(FIG[v].groups).filter(id => MUSCLES[id]);
+}
 function renderChips() {
-  chips.innerHTML = VIEWS[view].map(id => {
+  chips.innerHTML = chipsFor(view).map(id => {
     const m = MUSCLES[id];
     return `<button class="chip${selected === id ? ' on' : ''}" data-m="${id}">${m.ar}</button>`;
   }).join('');
@@ -69,10 +107,7 @@ function renderChips() {
 /* ---------------- view toggle ---------------- */
 function setView(v) {
   view = v;
-  if (selected && MUSCLES[selected] && MUSCLES[selected].view !== v) {
-    selected = null;
-    renderPanel();
-  }
+  if (selected && !FIG[v].groups[selected]) selected = null;
   figFront.hidden = v !== 'front';
   figBack.hidden = v !== 'back';
   document.querySelectorAll('.seg button').forEach(b => {
@@ -82,24 +117,30 @@ function setView(v) {
   });
   paintSelected();
   renderChips();
+  renderPanel();
 }
 
 function paintSelected() {
-  document.querySelectorAll('.tint').forEach(t => {
-    t.classList.toggle('on', !!selected && t.dataset.m === selected && isInView(t));
+  document.querySelectorAll('.figwrap').forEach(host => {
+    const on = !host.hidden;
+    const img = host.querySelector('.figimg');
+    if (img) img.classList.toggle('dim', on && !!selected);
+    host.querySelectorAll('.tint').forEach(t => t.classList.toggle('on', on && t.dataset.m === selected));
+    const pin = host.querySelector('.pin');
+    if (!pin) return;
+    const g = selected && FIG[host === figBack ? 'back' : 'front'].groups[selected];
+    if (on && g) {
+      const at = pinAt || g.c;
+      pin.hidden = false;
+      pin.style.left = at[0] + '%';
+      pin.style.top = at[1] + '%';
+    } else pin.hidden = true;
   });
   if (selected) {
     const m = MUSCLES[selected];
-    picked.innerHTML = `${m.ar} <span style="opacity:.45">·</span> ${m.en}`;
+    picked.innerHTML = `${m.ar} <span class="dot">·</span> ${m.en}`;
     picked.hidden = false;
-  } else {
-    picked.hidden = true;
-  }
-}
-
-function isInView(g) {
-  const host = g.closest('.figwrap');
-  return host && !host.hidden;
+  } else picked.hidden = true;
 }
 
 /* ---------------- figure taps ---------------- */
@@ -110,9 +151,10 @@ function isInView(g) {
     const r = img.getBoundingClientRect();
     const fx = (e.clientX - r.left) / r.width * 100;
     const fy = (e.clientY - r.top) / r.height * 100;
-    const data = host === figBack ? FIG.back : FIG.front;
-    const id = hitTest(data, fx, fy);
-    if (id) pick(id);
+    if (fx < 0 || fx > 100 || fy < 0 || fy > 100) return;
+    const v = host === figBack ? 'back' : 'front';
+    const id = hitTest(v, fx, fy);
+    if (id) pick(id, { at: { x: fx, y: fy } });
   });
 });
 
@@ -126,16 +168,15 @@ function pick(id, opts = {}) {
   if (!m) return;
   const changed = selected !== id;
   selected = id;
+  pinAt = opts.at ? [opts.at.x, opts.at.y] : null;
   if (changed) eq = 'all';
   paintSelected();
   renderChips();
   renderPanel();
-  if (!opts.silent) {
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  if (!opts.silent) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/* ---------------- panel (اسم العضلة + الفلاتر + التمارين) ---------------- */
+/* ---------------- panel ---------------- */
 function renderPanel() {
   if (!selected) {
     panelHead.innerHTML = `
@@ -148,14 +189,13 @@ function renderPanel() {
   }
   const m = MUSCLES[selected];
   const list = m.ex;
-  const viewLabel = m.view === 'front' ? 'من قدام' : 'من ورا';
   const shown = eq === 'all' ? list : list.filter(ex => ex.eq === eq);
 
   panelHead.innerHTML = `
     <h2>${m.ar}</h2>
     <div class="en">${m.en}</div>
     <p class="tag">${m.tag}</p>
-    <span class="count">${shown.length} ${shown.length > 2 ? 'تمارين' : 'تمرين'} · ${viewLabel}</span>`;
+    <span class="count">${shown.length} ${shown.length > 2 ? 'تمارين' : 'تمرين'} · ${VIEW_AR[view]}</span>`;
 
   filters.innerHTML = EQ.map(([k, label]) => {
     const n = k === 'all' ? list.length : countBy(list, k);
@@ -207,11 +247,7 @@ filters.addEventListener('click', e => {
 
 exlist.addEventListener('click', e => {
   const reset = e.target.closest('.empty [data-eq]');
-  if (reset) {
-    eq = reset.dataset.eq;
-    renderPanel();
-    return;
-  }
+  if (reset) { eq = reset.dataset.eq; renderPanel(); return; }
   const box = e.target.closest('.vid');
   if (box && !box.classList.contains('playing')) playVideo(box);
 });
@@ -244,11 +280,12 @@ document.querySelectorAll('.seg button').forEach(b => {
 setView('front');
 renderPanel();
 
-/* لينك مباشر لعضلة: /gym-muscles/#chest */
+/* لينك مباشر لعضلة: /gym-muscles/#chest_up */
 const deep = decodeURIComponent(location.hash.replace('#', ''));
 if (deep === 'front' || deep === 'back') {
   setView(deep);
 } else if (deep && MUSCLES[deep]) {
-  setView(MUSCLES[deep].view);
+  const v = FIG.front.groups[deep] ? 'front' : 'back';
+  setView(v);
   pick(deep, { silent: true });
 }
