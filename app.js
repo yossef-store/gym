@@ -605,7 +605,7 @@ function openAiSheet() {
 const defaultState = () => ({
   profile: null,
   account: { premium: false, name: '', since: 0 },
-  program: 'arnold',
+  program: 'upperlower',
   days: { arnold: 0, upperlower: 0, ppl: 0 },
   logs: {},
   sets: {},
@@ -628,6 +628,7 @@ function load() {
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* مساحة ممتلئة */ }
+  scheduleSync();
 }
 function todayKey(d) {
   const x = d ? new Date(d) : new Date();
@@ -647,16 +648,78 @@ const round5 = (n) => Math.round(n / 5) * 5;
    أي حد يفتح الكود أو الـDevTools يقدر يفعّل البريميم لوحده.
    الحماية الحقيقية بتحتاج سيرفر يتحقق من الحساب.
    ============================================================ */
-const PREMIUM_USER = 'Yossef';
-const PREMIUM_PASS = '12345';
+const SESSION_KEY = 'tamreen.session';
+function session() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
+}
+function setSession(s) {
+  try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 
 function account() {
-  if (!S.account || typeof S.account !== 'object') S.account = { premium: false, name: '', since: 0 };
-  return S.account;
+  const s = session();
+  return { premium: isPremium(), name: accountName(), since: (s && s.since) || 0, u: (s && s.u) || '' };
 }
-function isPremium() { return !!account().premium; }
-function accountName() { return account().name || (S.profile && S.profile.name) || 'حسابك'; }
+function isPremium() { const s = session(); return !!(s && s.tier === 'premium'); }
+function accountName() { const s = session(); return (s && (s.name || s.u)) || (S.profile && S.profile.name) || 'حسابك'; }
+
+/* ------------------- الاتصال بالسيرفر (الحسابات) ------------------- */
+function apiHeaders() {
+  const s = session();
+  const h = { 'Content-Type': 'application/json', 'X-App-Key': AI_APP_KEY };
+  if (s && s.token) h['Authorization'] = 'Bearer ' + s.token;
+  return h;
+}
+async function apiCall(path, opts) {
+  const res = await fetchWithTimeout(aiProxy() + path, Object.assign({ headers: apiHeaders() }, opts || {}), 15000);
+  let j = null;
+  try { j = await res.json(); } catch (e) {}
+  if (!res.ok || !j || j.ok === false) {
+    const e = new Error((j && j.error) || ('http' + res.status));
+    e.code = (j && j.error) || ('http' + res.status);
+    throw e;
+  }
+  return j;
+}
+/* اللي بيتحفظ على السيرفر: كل حاجة ما عدا الصور (بتفضل على الجهاز) */
+function syncPayload() {
+  const c = JSON.parse(JSON.stringify(S));
+  delete c.photos;
+  c.ai = { model: (S.ai && S.ai.model) || '', mode: (S.ai && S.ai.mode) || '', consent: !!(S.ai && S.ai.consent) };
+  return c;
+}
+function applyServerUser(u) {
+  if (u && u.data) {
+    const ui = S.ui;
+    S = Object.assign(defaultState(), u.data);
+    S.ui = Object.assign(defaultState().ui, ui || {});
+  }
+  S.photos = S.photos || {};
+}
+let syncTimer = null;
+function scheduleSync() {
+  const s = session();
+  if (!s || !s.token) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    apiCall('/api/save', { method: 'POST', body: JSON.stringify({ data: syncPayload() }) }).catch(() => {});
+  }, 2000);
+}
+async function bootSession() {
+  const s = session();
+  if (!s || !s.token) return;
+  try {
+    const res = await apiCall('/api/load', { method: 'GET' });
+    if (res && res.user) {
+      setSession(Object.assign({}, s, { u: res.user.u, name: res.user.name, tier: res.user.tier || 'free' }));
+      applyServerUser(res.user);
+      save(); render();
+    }
+  } catch (e) {
+    if (e.code === 'auth' || e.code === 'http401') { setSession(null); render(); toast('الجلسة خلصت — ادخل تاني'); }
+  }
+}
 
 /* ------------------------- الحسابات ------------------------- */
 function targets(profile) {
@@ -739,6 +802,11 @@ function ringSvg(pct) {
 function render() {
   const view = el('view');
   const tab = S.ui.tab;
+  if (!session()) {
+    view.innerHTML = viewAuth();
+    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('is-active'));
+    return;
+  }
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
   if (tab === 'home') view.innerHTML = viewHome();
   else if (tab === 'workout') view.innerHTML = viewWorkout();
@@ -896,9 +964,19 @@ function viewWorkout() {
       return '<button class="set' + (sets[key] ? ' done' : '') + '" data-action="toggle-set" data-key="' + key + '">' + (si + 1) + '</button>';
     }).join('');
     const allDone = Array.from({ length: ex.s }, (_, si) => sets[S.program + ':' + dayIdx + ':' + ei + ':' + si]).every(Boolean);
+    const meta = ex.r === 'للفشل' ? ex.s + ' مجموعات للفشل العضلي' : ex.s + ' مجموعات × ' + ex.r + ' تكرار';
+    const media = ex.v
+      ? '<div class="ex-media" data-action="play-ex" data-v="' + ex.v + '">' +
+          '<img src="https://i.ytimg.com/vi/' + ex.v + '/mqdefault.jpg" alt="شرح ' + esc(ex.n) + '" loading="lazy">' +
+          '<span class="ex-play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>' +
+          '<span class="ex-vid-badge">فيديو شرح</span>' +
+        '</div>'
+      : '';
     return '<div class="ex-item' + (allDone ? ' ex-done' : '') + '">' +
       '<div class="ex-top"><div><div class="ex-name">' + esc(ex.n) + '</div>' +
-      '<div class="ex-meta">' + ex.s + ' مجموعات × ' + ex.r + ' تكرار</div></div></div>' +
+      '<div class="ex-meta">' + meta + '</div></div></div>' +
+      media +
+      (ex.tip ? '<p class="ex-tip">' + esc(ex.tip) + '</p>' : '') +
       '<div class="sets">' + pills + '</div></div>';
   }).join('');
 
@@ -1080,6 +1158,67 @@ function acctRow(o) {
   '</button>';
 }
 
+/* ------------------------- شاشة الحساب (أول دخول) ------------------------- */
+let authMode = 'signup';
+function viewAuth() {
+  const su = authMode === 'signup';
+  return '<section class="section auth-sec">' +
+    '<div class="auth-head">' +
+      '<div class="auth-logo">🏋️</div>' +
+      '<h2>تمرين</h2>' +
+      '<p>' + (su ? 'اعمل حسابك في ثانية — بياناتك وبرنامجك يتحفظوا، وترجع تلاقيهم زي ما سيبتهم.' : 'ادخل بحسابك وهتلاقي برنامجك وبياناتك زي ما سيبتهم.') + '</p>' +
+    '</div>' +
+    '<div class="auth-tabs">' +
+      '<button class="auth-tab' + (su ? ' on' : '') + '" data-action="auth-mode" data-mode="signup">حساب جديد</button>' +
+      '<button class="auth-tab' + (!su ? ' on' : '') + '" data-action="auth-mode" data-mode="signin">دخول</button>' +
+    '</div>' +
+    (su ? '<div class="field"><label>اسمك</label><input id="aName" type="text" autocomplete="name" placeholder="اسمك"></div>' : '') +
+    '<div class="field"><label>اسم المستخدم</label><input id="aUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username"></div>' +
+    '<div class="field"><label>الباسورد</label><input id="aPass" type="password" dir="ltr" autocomplete="' + (su ? 'new-password' : 'current-password') + '" placeholder="••••••"></div>' +
+    '<p class="note" id="aErr" style="color:var(--fat);display:none"></p>' +
+    '<button class="btn primary block" data-action="auth-submit">' + (su ? 'اعمل الحساب' : 'دخول') + '</button>' +
+    '<p class="note" style="margin-top:12px;text-align:center">حسابك بيحفظ البرنامج والتمارين والأكل — على أي تليفون.</p>' +
+  '</section>';
+}
+
+async function authSubmit() {
+  const u = (el('aUser') ? el('aUser').value.trim() : '');
+  const pw = (el('aPass') ? el('aPass').value : '');
+  const nm = (el('aName') ? el('aName').value.trim() : '');
+  const errBox = el('aErr');
+  const fail = (msg) => {
+    if (errBox) { errBox.textContent = msg; errBox.style.display = 'block'; }
+    toast(msg);
+  };
+  if (u.length < 3) return fail('اسم المستخدم 3 حروف على الأقل');
+  if (pw.length < 6) return fail('الباسورد 6 حروف على الأقل');
+  const btn = document.querySelector('[data-action="auth-submit"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
+  try {
+    const signup = authMode === 'signup';
+    const payload = signup ? { u: u, p: pw, name: nm, data: syncPayload() } : { u: u, p: pw };
+    const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
+    setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', since: Date.now() });
+    applyServerUser(res.user);
+    save(); render();
+    toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
+    if (!S.profile) setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 300);
+  } catch (e) {
+    const map = {
+      exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
+      bad_credentials: 'اليوزر أو الباسورد غلط',
+      bad_pass: 'الباسورد 6 حروف على الأقل',
+      bad_user: 'اسم المستخدم لازم حروف إنجليزي وأرقام بس (3-40)',
+      burst: 'محاولات كتير — استنى دقيقة وجرّب تاني',
+      no_store: 'السيرفر مش جاهز للحسابات دلوقتي'
+    };
+    fail(map[e.code] || 'مش عارف أوصل للسيرفر — اتأكد من النت وجرّب تاني');
+  } finally {
+    const b2 = document.querySelector('[data-action="auth-submit"]');
+    if (b2) { b2.disabled = false; b2.textContent = authMode === 'signup' ? 'اعمل الحساب' : 'دخول'; }
+  }
+}
+
 function openAccountSheet() {
   const on = isPremium();
   const name = accountName();
@@ -1098,7 +1237,7 @@ function openAccountSheet() {
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
     '</div>' +
-    (on ? '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' : '') +
+    '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
   );
@@ -1106,16 +1245,15 @@ function openAccountSheet() {
 
 function openPremiumForm() {
   openSheet(
-    '<h3>سجل بحساب بريميم</h3>' +
-    '<p class="sub">ادخل اليوزر والباسورد بتاع حسابك عشان تفتح التشريح وتحليل الأكل بالـAI.</p>' +
-    '<div class="field"><label>اليوزر</label><input id="pUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="اكتب اليوزر"></div>' +
-    '<div class="field"><label>الباسورد</label><input id="pPass" type="password" dir="ltr" autocomplete="current-password" placeholder="•••••"></div>' +
-    '<p class="note" id="pErr" style="color:var(--fat);margin:-4px 0 12px;display:none">اليوزر أو الباسورد غلط — جرّب تاني.</p>' +
-    '<button class="btn primary block" data-action="premium-login">دخول</button>' +
+    '<h3>اشتراك بريميم</h3>' +
+    '<p class="sub">التشريح وتحليل صورة الأكل بالـAI للمشتركين بس. لو معاك كود اشتراك اكتبه هنا وهيتفعّل على حسابك.</p>' +
+    '<div class="field"><label>كود الاشتراك</label><input id="pCode" type="text" dir="ltr" autocapitalize="characters" spellcheck="false" placeholder="TAMREEN-XXXX"></div>' +
+    '<p class="note" id="pErr" style="color:var(--fat);margin:-4px 0 12px;display:none">الكود مش صح — اتأكد منه وجرّب تاني.</p>' +
+    '<button class="btn primary block" data-action="premium-activate">فعّل الاشتراك</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
   );
-  setTimeout(() => { const u = el('pUser'); if (u) u.focus(); }, 120);
+  setTimeout(() => { const c = el('pCode'); if (c) c.focus(); }, 120);
 }
 
 function openPremiumRequired(feature) {
@@ -1171,23 +1309,25 @@ document.addEventListener('click', (e) => {
   if (a === 'open-account') { openAccountSheet(); return; }
   if (a === 'open-premium-form') { openPremiumForm(); return; }
   if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } location.href = './gym-muscles/'; return; }
-  if (a === 'premium-login') {
-    const u = (el('pUser') ? el('pUser').value.trim() : '');
-    const pw = (el('pPass') ? el('pPass').value : '');
-    if (u.toLowerCase() === PREMIUM_USER.toLowerCase() && pw === PREMIUM_PASS) {
-      S.account = { premium: true, name: PREMIUM_USER, since: Date.now() };
-      save(); closeSheet(); render();
-      toast('أهلاً يا ' + PREMIUM_USER + ' — بريميم اتفعّل ⭐');
-    } else {
-      const err = el('pErr'); if (err) err.style.display = 'block';
-      toast('اليوزر أو الباسورد غلط');
-    }
+  if (a === 'auth-mode') { authMode = t.dataset.mode; render(); return; }
+  if (a === 'auth-submit') { authSubmit(); return; }
+  if (a === 'premium-activate') {
+    const code = (el('pCode') ? el('pCode').value.trim() : '');
+    if (!code) return;
+    apiCall('/api/subscribe', { method: 'POST', body: JSON.stringify({ code: code }) }).then(() => {
+      const s = session() || {};
+      setSession(Object.assign({}, s, { tier: 'premium' }));
+      closeSheet(); render(); toast('بريميم اتفعّل ⭐');
+    }).catch((e) => {
+      const er = el('pErr'); if (er) er.style.display = 'block';
+      toast(e.code === 'bad_code' ? 'الكود مش صح' : 'مش عارف أفعّل الاشتراك دلوقتي');
+    });
     return;
   }
   if (a === 'logout') {
-    S.account = { premium: false, name: '', since: 0 };
-    save(); closeSheet(); render();
-    toast('اتسجلت خروج — رجعنا للحساب العادي');
+    apiCall('/api/signout', { method: 'POST', body: '{}' }).catch(() => {});
+    setSession(null); closeSheet(); render();
+    toast('اتسجلت خروج');
     return;
   }
   if (a === 'ai-retry') { aiAnalyzeGated(t.dataset.id); return; }
@@ -1206,6 +1346,15 @@ document.addEventListener('click', (e) => {
   if (a === 'set-program') { S.program = t.dataset.key; render(); return; }
   if (a === 'set-day') { S.days[S.program] = +t.dataset.i; render(); return; }
 
+  if (a === 'play-ex') {
+    const box = t.closest('.ex-media');
+    if (box && !box.classList.contains('playing')) {
+      const id = box.dataset.v;
+      box.classList.add('playing');
+      box.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1" title="شرح التمرين" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>';
+    }
+    return;
+  }
   if (a === 'toggle-set') {
     const k = t.dataset.key;
     const sets = setsOf(todayKey());
@@ -1274,9 +1423,9 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  if (e.target.id !== 'pUser' && e.target.id !== 'pPass') return;
+  if (e.target.id !== 'aUser' && e.target.id !== 'aPass' && e.target.id !== 'aName') return;
   e.preventDefault();
-  const b = document.querySelector('[data-action="premium-login"]');
+  const b = document.querySelector('[data-action="auth-submit"]');
   if (b) b.click();
 });
 
@@ -1314,10 +1463,11 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 
 /* أول تشغيل: نفتح بياناتك على طول */
 render();
+bootSession();
 checkAiServer();
 /* جاي من صفحة مقفولة؟ (#premium) نفتح فورم البريميم على طول */
 if (location.hash === '#premium') {
   history.replaceState(null, '', location.pathname + location.search);
   setTimeout(openPremiumForm, 300);
 }
-if (!S.profile) { setTimeout(() => { if (!el('sheetWrap').hidden) return; draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 400); }
+if (session() && !S.profile) { setTimeout(() => { if (!el('sheetWrap').hidden) return; draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 600); }

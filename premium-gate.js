@@ -5,11 +5,14 @@
    بطريقة تانية. الحماية الحقيقية بتحتاج سيرفر يتحقق من الحساب. */
 (function () {
   var KEY = 'tamreen.v1';
+  var sess = null;
+  try { sess = JSON.parse(localStorage.getItem('tamreen.session') || 'null'); } catch (e) { sess = null; }
   var state = {};
   try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
-  var acct = (state && state.account) || {};
-  window.TamreenPremium = { active: !!acct.premium, name: acct.name || 'Yossef' };
-  if (acct.premium) return;
+  var premium = !!(sess && sess.tier === 'premium');
+  var nm = (sess && (sess.name || sess.u)) || (state.profile && state.profile.name) || '';
+  window.TamreenPremium = { active: premium, name: nm };
+  if (premium) return;
 
   var css =
     '#premiumGate{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;' +
@@ -39,9 +42,9 @@
     box.setAttribute('dir', 'rtl');
     box.innerHTML =
       '<div class="g-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></div>' +
-      '<h1>محتاج حساب بريميم</h1>' +
-      '<p>التشريح وتحليل الأكل بالـAI متاحين مع بريميم. ارجع للتطبيق وسجل دخول بحسابك.</p>' +
-      '<a href="../#premium">سجل بحساب بريميم</a>' +
+      '<h1>التشريح مع بريميم</h1>' +
+      '<p>مجسم العضلات والتحليل بالـAI للمشتركين بس. البرنامج وحسابك مجانين — ارجع للتطبيق وكمّل تمرينك.</p>' +
+      '<a href="../#premium">فعّل الاشتراك</a>' +
       '<a class="ghost" href="../">ارجع للتطبيق</a>';
     document.body.appendChild(box);
   }
