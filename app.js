@@ -731,7 +731,7 @@ async function bootSession() {
   try {
     const res = await apiCall('/api/load', { method: 'GET' });
     if (res && res.user) {
-      setSession(Object.assign({}, s, { u: res.user.u, name: res.user.name, tier: res.user.tier || 'free' }));
+      setSession(Object.assign({}, s, { u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner }));
       applyServerUser(res.user);
       save(); render();
     }
@@ -1067,7 +1067,8 @@ function viewWorkout() {
       '<div class="ex-meta">' + meta + '</div>' + lastLine + '</div></div>' +
       media +
       (ex.tip ? '<p class="ex-tip">' + esc(ex.tip) + '</p>' : '') +
-      '<div class="sets">' + pills + '</div></div>';
+      '<div class="sets">' + pills + '</div>' +
+      '<button class="ex-form" data-action="form-check" data-n="' + esc(ex.n) + '">📷 صحّح أداءك</button></div>';
   }).join('');
 
   return '<section class="section">' +
@@ -1516,6 +1517,100 @@ function downloadIcs() {
   toast('ملف التذكير اتنزّل — افتحه وضيفه للتقويم');
 }
 
+/* ------------------------- تصحيح الأداء بالصورة ------------------------- */
+let formEx = '';
+function pickFormFile(ex) {
+  formEx = ex || '';
+  let inp = el('formInput');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.id = 'formInput';
+    inp.setAttribute('aria-hidden', 'true');
+    inp.style.display = 'none';
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      inp.value = '';
+      if (f) runFormCheck(f);
+    });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+async function runFormCheck(file) {
+  openSheet('<h3>بنتحقق من الأداء…</h3><p class="sub">التحليل بياخد من ١٠ لـ ٤٥ ثانية. استنى شوية.</p>');
+  let b64 = '';
+  try {
+    const small = await shrinkImage(file, 900, 0.7);
+    b64 = String(await blobToDataURL(small)).split(',')[1] || '';
+  } catch (e) { b64 = ''; }
+  if (!b64) { openSheet('<h3>مقدرتش أقرا الصورة</h3><p class="sub">جرّب صورة تانية.</p><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'); return; }
+  let parsed = null, errText = '';
+  try {
+    const res = await fetchWithTimeout(aiProxy() + '/api/form', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({ image: b64, exercise: formEx })
+    }, 55000);
+    const j = await res.json();
+    if (!res.ok) {
+      errText = j && j.error === 'premium' ? 'تصحيح الأداء متاح مع بريميم.' :
+        j && j.error === 'daily_cap' ? 'وصلنا حد التحليل النهاردة — جرّب بكرة.' :
+        j && j.error === 'ip_cap' ? 'وصلت حد التحليل النهاردة — جرّب بكرة.' :
+        'التحليل مشي غلط، جرّب تاني.';
+    } else {
+      parsed = parseJsonLoose(j && j.text);
+      if (!parsed) errText = 'مقدرتش أقرا الرد، جرّب صورة أوضح.';
+    }
+  } catch (e) {
+    errText = 'التحليل خد وقت أطول من المسموح — جرّب صورة أصغر أو جرّب تاني.';
+  }
+  if (!parsed) {
+    openSheet('<h3>مش عارف أحلل الصورة</h3><p class="sub">' + esc(errText) + '</p>' +
+      '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+    return;
+  }
+  const v = String(parsed.verdict || '');
+  const cls = v.indexOf('سليم') > -1 ? 'up' : v.indexOf('أخطاء') > -1 ? 'down' : 'same';
+  const good = (parsed.good || []).map((x) => '<li>' + esc(x) + '</li>').join('');
+  const fix = (parsed.fix || []).map((x) => '<li>' + esc(x) + '</li>').join('');
+  openSheet(
+    '<h3>تصحيح الأداء</h3>' +
+    '<div class="form-verdict"><span class="delta ' + cls + '">' + esc(v || 'مش واضح') + '</span>' +
+      (parsed.exercise ? '<span class="form-ex">' + esc(parsed.exercise) + '</span>' : '') + '</div>' +
+    (good ? '<p class="form-h">صح كده:</p><ul class="form-list ok">' + good + '</ul>' : '') +
+    (fix ? '<p class="form-h">ظبّط دي:</p><ul class="form-list bad">' + fix + '</ul>' : '') +
+    (parsed.cue ? '<div class="form-cue">💡 ' + esc(parsed.cue) + '</div>' : '') +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="form-again" data-n="' + esc(formEx) + '">صورة تانية</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
+}
+
+/* ------------------------- طلبات الاشتراك ------------------------- */
+async function openRequestsSheet() {
+  openSheet('<h3>طلبات الاشتراك</h3><p class="sub">بنجيب الطلبات…</p>');
+  let list = [];
+  try {
+    const res = await apiCall('/api/requests', { method: 'GET' });
+    list = (res && res.requests) || [];
+  } catch (e) {
+    openSheet('<h3>مش عارف أجيب الطلبات</h3><p class="sub">جرّب تاني بعد شوية.</p><button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+    return;
+  }
+  const rows = list.map((r) =>
+    '<div class="req-row"><div class="req-top"><b>' + esc(r.name || r.u) + '</b><span>' + esc((r.ts || '').slice(0, 10)) + '</span></div>' +
+      '<div class="req-phone">📱 ' + esc(r.phone || '') + '</div>' +
+      (r.note ? '<div class="req-note">' + esc(r.note) + '</div>' : '') +
+      '<button class="btn primary block" style="margin-top:8px" data-action="req-approve" data-id="' + esc(r.id) + '">موافقة وتفعيل بريميم</button>' +
+    '</div>').join('');
+  openSheet('<h3>طلبات الاشتراك</h3>' +
+    (list.length ? '<p class="sub">' + list.length + ' طلب مستني موافقة.</p>' + rows
+      : '<p class="sub">مفيش طلبات مستنية دلوقتي.</p>') +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+}
+
 function viewHistory() {
   const tg = targets(S.profile);
   const st = weekStats();
@@ -1708,7 +1803,7 @@ async function authSubmit() {
     const signup = authMode === 'signup';
     const payload = signup ? { u: u, p: pw, name: nm, data: syncPayload() } : { u: u, p: pw };
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
-    setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', since: Date.now() });
+    setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, since: Date.now() });
     applyServerUser(res.user);
     save(); render();
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
@@ -1744,6 +1839,7 @@ function openAccountSheet() {
         ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
         : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح وتحليل الأكل بالـAI' })) +
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
+      ((session() || {}).owner ? acctRow({ action: 'open-requests', title: 'طلبات الاشتراك', sub: 'موافقة على طلبات الدفع' }) : '') +
       acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مقفول') }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
@@ -1761,6 +1857,11 @@ function openPremiumForm() {
     '<div class="field"><label>كود الاشتراك</label><input id="pCode" type="text" dir="ltr" autocapitalize="characters" spellcheck="false" placeholder="TAMREEN-XXXX"></div>' +
     '<p class="note" id="pErr" style="color:var(--fat);margin:-4px 0 12px;display:none">الكود مش صح — اتأكد منه وجرّب تاني.</p>' +
     '<button class="btn primary block" data-action="premium-activate">فعّل الاشتراك</button>' +
+    '<div class="or-line">أو</div>' +
+    '<p class="sub">مش معاك كود؟ حوّل على فودافون كاش / انستاباي وابعت الطلب، وهنفعّله على حسابك.</p>' +
+    '<div class="field"><label>الرقم اللي حوّلت منه</label><input id="rPhone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>ملاحظة (اختياري)</label><input id="rNote" type="text" placeholder="المبلغ وطريقة التحويل"></div>' +
+    '<button class="btn ghost block" data-action="req-send">ابعت طلب اشتراك</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
   );
@@ -1955,6 +2056,31 @@ document.addEventListener('click', (e) => {
     });
     save(); render();
     toast(added + ' عنصر اتضاف لسجل النهاردة');
+    return;
+  }
+  if (a === 'form-check') {
+    if (!isPremium()) { openPremiumRequired('تصحيح الأداء بالصورة'); return; }
+    pickFormFile(t.dataset.n);
+    return;
+  }
+  if (a === 'form-again') { pickFormFile(t.dataset.n); return; }
+  if (a === 'open-requests') { openRequestsSheet(); return; }
+  if (a === 'req-approve') {
+    const id = t.dataset.id;
+    apiCall('/api/approve', { method: 'POST', body: JSON.stringify({ id: id }) }).then(() => {
+      toast('الاشتراك اتفعّل ✓');
+      openRequestsSheet();
+    }).catch(() => toast('مش عارف أفعّل الطلب دلوقتي'));
+    return;
+  }
+  if (a === 'req-send') {
+    const phone = (el('rPhone') ? el('rPhone').value.trim() : '');
+    const note = (el('rNote') ? el('rNote').value.trim() : '');
+    if (phone.replace(/[^0-9]/g, '').length < 8) { toast('اكتب رقم المحفظة اللي حوّلت منه'); return; }
+    apiCall('/api/request-sub', { method: 'POST', body: JSON.stringify({ phone: phone, note: note }) }).then(() => {
+      openSheet('<h3>طلبك وصل ✓</h3><p class="sub">هنراجع التحويل ونفعّل الاشتراك على حسابك. هتلاقي المميزات مفتوحة أول ما تدخل تاني.</p>' +
+        '<button class="btn primary block" data-action="close-sheet">تمام</button>');
+    }).catch((e) => toast(e.code === 'bad_phone' ? 'الرقم مش صح' : 'مش عارف أبعت الطلب دلوقتي'));
     return;
   }
   if (a === 'open-remind') { openRemindSheet(); return; }
