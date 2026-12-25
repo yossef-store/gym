@@ -1136,6 +1136,25 @@ function buildPlan(seed) {
     }
     return { name: m.name, items: items };
   });
+  // نرفّع البروتين لو الخطة بعيدة عن الهدف (أهم رقم في التمرين)
+  const protOf = () => meals.reduce((a, m) => a + m.items.reduce((b, it) => {
+    const f = foodById(it.id);
+    return b + (f ? f.pro * it.qty : 0);
+  }, 0), 0);
+  let prot = protOf();
+  if (prot < tg.pro * 0.9) {
+    [1, 2, 0].forEach((mi) => {
+      const m = meals[mi];
+      if (!m) return;
+      const it = m.items.find((x) => { const f = foodById(x.id); return f && f.cat === 'بروتين'; });
+      if (!it) return;
+      const f = foodById(it.id);
+      const need = tg.pro * 0.95 - prot;
+      if (need <= 0 || !f || !f.pro) return;
+      const add = Math.min(1, Math.round((need / f.pro) * 2) / 2);
+      if (add > 0) { it.qty = Math.round((it.qty + add) * 2) / 2; prot += f.pro * add; }
+    });
+  }
   return { d: todayKey(), seed: sd, meals: meals };
 }
 function planOf() {
