@@ -400,7 +400,7 @@ async function aiAnalyzeProxy(data) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-App-Key': AI_APP_KEY },
       body: JSON.stringify({ image: data })
-    }, 25000);
+    }, 50000);
   } catch (netErr) {
     const e = new Error('الطلب مش وصل للسيرفر. اتأكد من النت وجرّب تاني.');
     e.status = 0;
