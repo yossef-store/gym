@@ -606,3 +606,11 @@ body.landing .topbar{display:none}
 .dash-row span{flex:1;color:#7d8b9c;direction:ltr;text-align:right;font-size:11px}
 .dash-row i{font-style:normal;font-size:10.5px;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:#8b9aab}
 .dash-row i.on{background:rgba(200,247,81,.14);color:#c8f751}
+
+/* لوحة التحكم — صفوف قابلة للضغط وصفحة بيانات المستخدم */
+button.dash-row{width:100%;font-family:inherit;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.05);color:inherit;cursor:pointer;text-align:right}
+button.dash-row:active{background:rgba(255,255,255,.05)}
+.dash-row .chev{margin-inline-start:2px;font-style:normal;color:#5d6a7a;font-size:15px;line-height:1}
+.kv{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px}
+.kv span{color:#8b9aab}
+.kv b{font-weight:700;text-align:left}

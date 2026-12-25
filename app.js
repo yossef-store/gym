@@ -908,12 +908,14 @@ function render() {
   }
   document.body.classList.remove('locked');
   document.body.classList.remove('landing');
-  if (tab === 'dash' && !(session() || {}).owner) { S.ui.tab = 'home'; save(); }
+  if ((tab === 'dash' || tab === 'user' || tab === 'users') && !(session() || {}).owner) { S.ui.tab = 'home'; save(); }
   const tb2 = el('tabbar'); if (tb2) tb2.hidden = false;
   const pa2 = el('btnAnatomy'); if (pa2) pa2.style.display = '';
   const pb2 = el('btnProfile'); if (pb2) pb2.style.display = '';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
   if (tab === 'dash') view.innerHTML = viewDashboard();
+  else if (tab === 'users') view.innerHTML = viewUsers();
+  else if (tab === 'user') view.innerHTML = viewUser();
   else if (tab === 'home') view.innerHTML = viewHome();
   else if (tab === 'workout') view.innerHTML = viewWorkout();
   else if (tab === 'food') view.innerHTML = viewFood();
@@ -1763,7 +1765,7 @@ function viewDashboard() {
   const money = st.collected ? num(st.collected) : '0';
   const priceVal = st.price || '';
   const recent = (st.recent || []).map((r) =>
-    '<div class="dash-row"><b>' + esc(r.name) + '</b><span>' + esc(r.u) + '</span><i class="' + (r.tier === 'premium' ? 'on' : '') + '">' + (r.tier === 'premium' ? 'مشترك' : 'مجاني') + '</i></div>').join('');
+    '<button class="dash-row" data-action="dash-user" data-u="' + esc(r.u) + '"><b>' + esc(r.name) + '</b><span>' + esc(r.u) + '</span><i class="' + (r.tier === 'premium' ? 'on' : '') + '">' + (r.tier === 'premium' ? 'مشترك' : 'مجاني') + '</i><em class="chev">‹</em></button>').join('');
   return '<section class="section">' +
     '<div class="section-head"><h2>لوحة التحكم</h2><button class="link" data-action="dash-refresh">تحديث</button></div>' +
     '<div class="dash-grid">' +
@@ -1783,12 +1785,107 @@ function viewDashboard() {
       '<p class="sub">' + (st.pending ? st.pending + ' طلب مستني موافقتك' : 'مفيش طلبات مستنية') + '</p>' +
     '</div>' +
     '<div class="card" style="margin-top:12px">' +
-      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">آخر المسجلين</h2></div>' +
+      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">آخر المسجلين</h2><button class="link" data-action="dash-all-users">عرض الكل</button></div>' +
       (recent || '<p class="sub">لسه مفيش حد.</p>') +
     '</div>' +
     '<div style="height:12px"></div>' +
     '<button class="btn ghost block" data-action="dash-close">رجع للتطبيق</button>' +
   '</section>';
+}
+
+/* ------------------------- بيانات مستخدم (للمالك) ------------------------- */
+let USERS_LIST = null, USER_VIEW = null;
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.getDate() + ' ' + MONTH_NAMES[d.getMonth()] + ' ' + d.getFullYear();
+}
+function userKcal(items) {
+  return (items || []).reduce((a, x) => a + (Number(x.kcal) || 0) * (Number(x.qty) || 1), 0);
+}
+function userProtein(items) {
+  return (items || []).reduce((a, x) => a + (Number(x.pro) || 0) * (Number(x.qty) || 1), 0);
+}
+async function openUsers() {
+  S.ui.tab = 'users'; USERS_LIST = null; closeSheet(); render();
+  try {
+    const res = await apiCall('/api/admin/users', { method: 'GET' });
+    USERS_LIST = res.users || [];
+  } catch (e) { USERS_LIST = { error: true }; }
+  render();
+}
+async function openUser(u) {
+  S.ui.tab = 'user'; USER_VIEW = { u: u, loading: true }; closeSheet(); render();
+  try {
+    const res = await apiCall('/api/admin/user?u=' + encodeURIComponent(u), { method: 'GET' });
+    USER_VIEW = { u: u, user: res.user };
+  } catch (e) { USER_VIEW = { u: u, error: true }; }
+  render();
+}
+function viewUsers() {
+  const head = '<div class="section-head"><h2>كل المستخدمين</h2><button class="link" data-action="dash-back">رجوع</button></div>';
+  if (!USERS_LIST) return '<section class="section">' + head + '<div class="card"><p class="note">بنجيب الأسماء…</p></div></section>';
+  if (USERS_LIST.error) return '<section class="section">' + head + '<div class="card"><p class="note">مش عارف أجيب الأسماء دلوقتي.</p></div></section>';
+  const rows = USERS_LIST.map((r) =>
+    '<button class="dash-row" data-action="dash-user" data-u="' + esc(r.u) + '"><b>' + esc(r.name) + '</b><span>' + esc(r.u) + '</span><i class="' + (r.tier === 'premium' ? 'on' : '') + '">' + (r.tier === 'premium' ? 'مشترك' : 'مجاني') + '</i><em class="chev">‹</em></button>').join('');
+  return '<section class="section">' + head +
+    '<div class="card"><p class="sub">' + USERS_LIST.length + ' مستخدم مسجّل. دوس على أي اسم تشوف بياناته.</p>' +
+    (rows || '<p class="sub">لسه مفيش حد.</p>') + '</div>' +
+    '<div style="height:12px"></div><button class="btn ghost block" data-action="dash-back">رجع للوحة التحكم</button></section>';
+}
+function viewUser() {
+  const v = USER_VIEW;
+  const head = '<div class="section-head"><h2>بيانات المستخدم</h2><button class="link" data-action="dash-back">رجوع</button></div>';
+  if (!v || v.loading) return '<section class="section">' + head + '<div class="card"><p class="note">بنجيب بياناته…</p></div></section>';
+  if (v.error) return '<section class="section">' + head + '<div class="card"><p class="note">مش عارف أجيب بياناته دلوقتي.</p></div></section>';
+  const u = v.user || {};
+  const d = u.data || {};
+  const p = d.profile || null;
+  const tg = targets(p);
+  const sets = d.sets || {}, logs = d.logs || {}, body = d.body || [];
+  const dayKeys = Object.keys(sets).filter((k) => Object.keys(sets[k] || {}).some((x) => sets[k][x]));
+  const last30 = dayKeys.filter((k) => (Date.now() - new Date(k + 'T12:00:00').getTime()) < 30 * 864e5);
+  const foodDays = Object.keys(logs).filter((k) => (logs[k] || []).length);
+  const prog = PROGRAMS[d.program] || PROGRAMS.upperlower;
+  const lastWeights = body.slice(-3).map((b) => '<div class="kv"><span>' + esc(fmtDate(b.date)) + '</span><b>' + esc(String(b.kg || b.weight || '')) + ' كجم</b></div>').join('');
+  let week = '';
+  for (let i = 0; i < 7; i++) {
+    const dt = addDays(-i);
+    const k = todayKey(dt);
+    const kcal = Math.round(userKcal(logs[k]));
+    const pro = Math.round(userProtein(logs[k]));
+    const worked = Object.keys(sets[k] || {}).some((x) => sets[k][x]);
+    const label = i === 0 ? 'النهاردة' : i === 1 ? 'أمس' : DAY_NAMES[dt.getDay()];
+    week += '<div class="dash-row"><b>' + label + '</b><span>' + (worked ? 'تمرين ✓' : 'مفيش تمرين') + '</span><i class="' + (kcal ? 'on' : '') + '">' + (kcal ? kcal + ' سعرة · ' + pro + ' جم بروتين' : 'مفيش أكل') + '</i></div>';
+  }
+  const acct = '<div class="card"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">حسابه</h2></div>' +
+    '<div class="kv"><span>الاسم</span><b>' + esc(u.name || '') + '</b></div>' +
+    '<div class="kv"><span>اسم المستخدم</span><b dir="ltr">' + esc(u.u || '') + '</b></div>' +
+    '<div class="kv"><span>اتسجل في</span><b>' + esc(fmtDate(u.created)) + '</b></div>' +
+    '<div class="kv"><span>آخر نشاط</span><b>' + esc(fmtDate(u.updated)) + '</b></div></div>';
+  const sub = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">اشتراكه</h2></div>' +
+    '<div class="kv"><span>الحالة</span><b>' + (u.tier === 'premium' ? 'مشترك ⭐' : 'مجاني') + '</b></div>' +
+    '<div class="kv"><span>مفعّل من</span><b>' + esc(fmtDate(u.subscribed)) + '</b></div>' +
+    '<div class="kv"><span>دفع</span><b>' + (Number(u.paid) || 0) + ' ج.م</b></div></div>';
+  const profile = p
+    ? '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">بياناته وأهدافه</h2></div>' +
+      '<div class="kv"><span>الوزن</span><b>' + esc(String(p.weight || '—')) + ' كجم</b></div>' +
+      '<div class="kv"><span>الطول</span><b>' + esc(String(p.height || '—')) + ' سم</b></div>' +
+      '<div class="kv"><span>السن</span><b>' + esc(String(p.age || '—')) + '</b></div>' +
+      '<div class="kv"><span>الهدف</span><b>' + (p.goal === 'cut' ? 'تنشيف' : p.goal === 'maintain' ? 'ثبات' : 'تضخيم') + '</b></div>' +
+      (tg ? '<div class="kv"><span>هدفه اليومي</span><b>' + num(tg.kcal) + ' سعرة · ' + num(tg.pro) + ' جم بروتين</b></div>' : '') +
+      '</div>'
+    : '<div class="card" style="margin-top:12px"><p class="sub">لسه مكملش بياناته (الوزن والطول والهدف).</p></div>';
+  const progCard = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">برنامجه</h2></div>' +
+    '<div class="kv"><span>البرنامج</span><b>' + esc((prog && (prog.name || prog.short)) || d.program || '—') + '</b></div>' +
+    '<div class="kv"><span>أيام تمرين آخر ٣٠ يوم</span><b>' + last30.length + '</b></div>' +
+    '<div class="kv"><span>أيام مسجّل فيها أكل</span><b>' + foodDays.length + '</b></div>' +
+    (lastWeights ? '<div style="height:8px"></div>' + lastWeights : '') + '</div>';
+  const logCard = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">سجله آخر ٧ أيام</h2></div>' +
+    week + '<p class="note" style="margin-top:8px">الصور (قبل/بعد) بتتخزن على تليفونه هو بس — مش بتوصل للسيرفر.</p></div>';
+  return '<section class="section">' + head + acct + sub + profile + progCard + logCard +
+    '<div style="height:12px"></div><button class="btn ghost block" data-action="dash-back">رجع للوحة التحكم</button></section>';
 }
 
 function viewHistory() {
@@ -2303,6 +2400,9 @@ document.addEventListener('click', (e) => {
   if (a === 'land-enter') { S.ui.seen = true; S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
   if (a === 'land-signin') { S.ui.seen = true; S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
   if (a === 'open-dashboard') { openDashboard(); return; }
+  if (a === 'dash-user') { openUser(t.dataset.u); return; }
+  if (a === 'dash-all-users') { openUsers(); return; }
+  if (a === 'dash-back') { S.ui.tab = 'dash'; openDashboard(); return; }
   if (a === 'dash-refresh') { S.dash = null; openDashboard(); return; }
   if (a === 'dash-close') { S.ui.tab = 'home'; render(); return; }
   if (a === 'dash-save-price') {
