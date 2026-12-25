@@ -583,7 +583,8 @@ body.landing .topbar{display:none}
 .land-hero-video .ph-play{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(200,247,81,.14);color:#c8f751;font-size:20px;border:1px solid rgba(200,247,81,.3)}
 .land-hero-video .ph-txt{font-size:12px;color:#7d8b9c}
 .land-cta{display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto}
-.land-price{margin-top:16px;display:flex;flex-direction:column;gap:2px}
+.land-price{margin-top:16px;display:flex;flex-direction:row;align-items:baseline;justify-content:center;gap:6px}
+.land-price.tbd{flex-direction:column;align-items:center;gap:2px}
 .land-price b{font-size:20px;color:#c8f751;font-weight:800}
 .land-price span{font-size:11.5px;color:#8b9aab}
 .land-price.tbd b{font-size:14px;color:#eef3f8}
