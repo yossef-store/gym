@@ -1741,6 +1741,7 @@ function viewLanding() {
 /* ------------------------- لوحة التحكم (للمالك فقط) ------------------------- */
 async function openDashboard() {
   S.ui.tab = 'dash';
+  closeSheet();
   render();
   try {
     const st = await apiCall('/api/admin/stats', { method: 'GET' });
