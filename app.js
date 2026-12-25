@@ -747,6 +747,61 @@ function dayTotals(dateKey) {
   }, { kcal: 0, pro: 0, carb: 0, fat: 0 });
 }
 function setsOf(dateKey) { return S.sets[dateKey] || (S.sets[dateKey] = {}); }
+function setEntry(v) { return (v && typeof v === 'object') ? v : null; }
+
+/* آخر مرة عملت فيها التمرين ده (قبل النهاردة) */
+function lastSetFor(programKey, dayIdx, ei) {
+  const today = todayKey();
+  const days = Object.keys(S.sets || {}).filter((d) => d < today).sort().reverse();
+  for (const d of days) {
+    const rec = S.sets[d] || {};
+    for (let si = 0; si < 10; si++) {
+      const v = setEntry(rec[programKey + ':' + dayIdx + ':' + ei + ':' + si]);
+      if (v && v.kg) return Object.assign({ date: d }, v);
+    }
+  }
+  return null;
+}
+/* أفضل مجموعة في يوم معيّن */
+function topSetOn(dateKey, programKey, dayIdx, ei) {
+  const rec = S.sets[dateKey] || {};
+  let best = null;
+  for (let si = 0; si < 10; si++) {
+    const v = setEntry(rec[programKey + ':' + dayIdx + ':' + ei + ':' + si]);
+    if (v && v.kg && (!best || v.kg > best.kg)) best = v;
+  }
+  return best;
+}
+
+/* ------------------------- مؤقت الراحة ------------------------- */
+let rest = { until: 0, name: '' };
+let restTick = null;
+function startRest(sec, name) {
+  rest = { until: Date.now() + sec * 1000, name: name || '' };
+  drawRest();
+  if (!restTick) restTick = setInterval(drawRest, 500);
+}
+function stopRest() { rest = { until: 0, name: '' }; drawRest(); }
+function drawRest() {
+  let bar = el('restBar');
+  const left = Math.max(0, Math.round((rest.until - Date.now()) / 1000));
+  if (!rest.until || left <= 0) {
+    if (rest.until) {
+      rest.until = 0;
+      try { if (navigator.vibrate) navigator.vibrate([120, 80, 120]); } catch (e) {}
+    }
+    if (bar) bar.remove();
+    return;
+  }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'restBar';
+    bar.className = 'rest-bar';
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = '<div class="rest-in"><b>' + left + '</b><span>' + (rest.name ? esc(rest.name) : 'راحة') + '</span></div>' +
+    '<div class="rest-acts"><button data-action="rest-add">+١٥</button><button data-action="rest-skip">تخطي</button></div>';
+}
 
 function dayExercises(programKey, dayIdx) {
   const p = PROGRAMS[programKey] || PROGRAMS.arnold;
@@ -972,10 +1027,14 @@ function viewWorkout() {
   const exercises = day.ex.map((ex, ei) => {
     const pills = Array.from({ length: ex.s }, (_, si) => {
       const key = S.program + ':' + dayIdx + ':' + ei + ':' + si;
-      return '<button class="set' + (sets[key] ? ' done' : '') + '" data-action="toggle-set" data-key="' + key + '">' + (si + 1) + '</button>';
+      const rec = setEntry(sets[key]);
+      return '<button class="set' + (sets[key] ? ' done' : '') + '" data-action="open-set" data-key="' + key + '" data-n="' + esc(ex.n) + '" data-ei="' + ei + '" data-reps="' + esc(ex.r) + '">' +
+        (si + 1) + (rec && rec.kg ? '<i>' + rec.kg + '</i>' : '') + '</button>';
     }).join('');
     const allDone = Array.from({ length: ex.s }, (_, si) => sets[S.program + ':' + dayIdx + ':' + ei + ':' + si]).every(Boolean);
     const meta = ex.r === 'للفشل' ? ex.s + ' مجموعات للفشل العضلي' : ex.s + ' مجموعات × ' + ex.r + ' تكرار';
+    const last = lastSetFor(S.program, dayIdx, ei);
+    const lastLine = last ? '<div class="ex-last">آخر مرة: ' + last.kg + ' كجم × ' + last.reps + '</div>' : '';
     const media = ex.v
       ? '<div class="ex-media" data-action="play-ex" data-v="' + ex.v + '">' +
           '<img src="https://i.ytimg.com/vi/' + ex.v + '/mqdefault.jpg" alt="شرح ' + esc(ex.n) + '" loading="lazy">' +
@@ -985,7 +1044,7 @@ function viewWorkout() {
       : '';
     return '<div class="ex-item' + (allDone ? ' ex-done' : '') + '">' +
       '<div class="ex-top"><div><div class="ex-name">' + esc(ex.n) + '</div>' +
-      '<div class="ex-meta">' + meta + '</div></div></div>' +
+      '<div class="ex-meta">' + meta + '</div>' + lastLine + '</div></div>' +
       media +
       (ex.tip ? '<p class="ex-tip">' + esc(ex.tip) + '</p>' : '') +
       '<div class="sets">' + pills + '</div></div>';
@@ -1072,7 +1131,41 @@ function viewHistory() {
       '<div class="hist-dot ' + (worked ? 'ok' : 'no') + '">' + (worked ? '✓' : '·') + '</div>' +
     '</div>');
   }
-  return '<section class="section">' +
+  const prog = PROGRAMS[S.program];
+  const di = dayIndex();
+  const day = prog.days[di];
+  const allDates = Object.keys(S.sets || {}).sort().reverse();
+  const progRows = day.ex.map((ex, ei) => {
+    const series = [];
+    for (const d of allDates) {
+      const top = topSetOn(d, S.program, di, ei);
+      if (top) series.push(top);
+      if (series.length >= 5) break;
+    }
+    if (!series.length) return '';
+    const max = Math.max.apply(null, series.map((x) => x.kg)) || 1;
+    const bars = series.slice().reverse().map((x) =>
+      '<i style="height:' + Math.max(16, Math.round((x.kg / max) * 100)) + '%"></i>').join('');
+    const last = series[0], before = series[1];
+    const diff = before ? Math.round((last.kg - before.kg) * 10) / 10 : 0;
+    const badge = !before ? '' : diff > 0
+      ? '<span class="delta up">+' + diff + ' كجم</span>'
+      : diff < 0 ? '<span class="delta down">' + diff + ' كجم</span>'
+      : '<span class="delta same">ثابت</span>';
+    return '<div class="prog-row">' +
+      '<div class="prog-top"><span class="prog-name">' + esc(ex.n) + '</span>' + badge +
+        '<span class="prog-val">' + last.kg + ' كجم × ' + last.reps + '</span></div>' +
+      '<div class="prog-bars">' + bars + '</div>' +
+    '</div>';
+  }).join('');
+
+  return (progRows
+    ? '<section class="section">' +
+        '<div class="section-head"><h2>تقدم الأوزان</h2><span class="note">' + esc(day.name) + '</span></div>' +
+        '<div class="card">' + progRows + '</div>' +
+      '</section>'
+    : '') +
+  '<section class="section">' +
     '<div class="card"><div class="kcal-block" style="margin-top:0">' +
       '<div class="ring"><svg width="104" height="104" viewBox="0 0 104 104"><circle class="track" cx="52" cy="52" r="44" fill="none" stroke-width="9"/></svg>' +
       '<div class="ring-mid"><b>' + st.workoutDays + '</b><span>' + (st.workoutDays === 1 ? 'يوم تمرين' : 'أيام تمرين') + '</span></div></div>' +
@@ -1278,6 +1371,36 @@ function openPremiumRequired(feature) {
   );
 }
 
+let pendingSet = null;
+function openSetSheet(o) {
+  const cur = setEntry(setsOf(todayKey())[o.key]);
+  const prev = lastSetFor(S.program, dayIndex(), o.ei);
+  pendingSet = {
+    key: o.key, name: o.name, ei: o.ei,
+    kg: (cur && cur.kg) || (prev && prev.kg) || 0,
+    reps: (cur && cur.reps) || (prev && prev.reps) || (parseInt(o.reps, 10) || 8),
+    prev: prev
+  };
+  drawSetSheet();
+}
+function drawSetSheet() {
+  const p = pendingSet;
+  if (!p) return;
+  const prevText = p.prev ? (p.prev.kg + ' كجم × ' + p.prev.reps + ' عدّة') : '';
+  openSheet(
+    '<h3>' + esc(p.name) + '</h3>' +
+    '<p class="sub">سجّل الوزن والعدّات — بنقارن بآخر مرة عشان تشوف تقدمك.</p>' +
+    '<div class="stepper"><span>الوزن (كجم)</span><div class="step-ctl">' +
+      '<button data-action="set-kg-down">−</button><b id="kgVal">' + p.kg + '</b><button data-action="set-kg-up">+</button></div></div>' +
+    '<div class="stepper"><span>العدّات</span><div class="step-ctl">' +
+      '<button data-action="set-reps-down">−</button><b id="repsVal">' + p.reps + '</b><button data-action="set-reps-up">+</button></div></div>' +
+    (prevText ? '<p class="note" style="margin-top:2px">آخر مرة: ' + prevText + '</p>' : '') +
+    '<button class="btn primary block" data-action="confirm-set">خلصت المجموعة</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+}
+
 let draftProfile = null;
 function readDraft() {
   const g = (id) => (el(id) ? el(id).value.trim() : '');
@@ -1373,6 +1496,35 @@ document.addEventListener('click', (e) => {
     save(); render();
     return;
   }
+
+  if (a === 'open-set') {
+    openSetSheet({ key: t.dataset.key, name: t.dataset.n, ei: +t.dataset.ei, reps: t.dataset.reps });
+    return;
+  }
+  if (a === 'set-kg-up' || a === 'set-kg-down') {
+    if (!pendingSet) return;
+    const step = 2.5;
+    pendingSet.kg = Math.max(0, Math.round((pendingSet.kg + (a === 'set-kg-up' ? step : -step)) * 10) / 10);
+    const v = el('kgVal'); if (v) v.textContent = pendingSet.kg;
+    return;
+  }
+  if (a === 'set-reps-up' || a === 'set-reps-down') {
+    if (!pendingSet) return;
+    pendingSet.reps = Math.max(1, pendingSet.reps + (a === 'set-reps-up' ? 1 : -1));
+    const v = el('repsVal'); if (v) v.textContent = pendingSet.reps;
+    return;
+  }
+  if (a === 'confirm-set') {
+    const p = pendingSet;
+    if (!p) return;
+    setsOf(todayKey())[p.key] = { kg: p.kg, reps: p.reps, t: Date.now() };
+    save(); closeSheet(); render();
+    startRest(75, p.name);
+    toast(p.kg ? ('اتسجلت ' + p.kg + ' كجم × ' + p.reps) : 'المجموعة اتسجلت');
+    return;
+  }
+  if (a === 'rest-add') { if (rest.until) rest.until += 15000; drawRest(); return; }
+  if (a === 'rest-skip') { stopRest(); return; }
 
   if (a === 'set-cat') { S.ui.foodCat = t.dataset.cat; render(); return; }
   if (a === 'open-food') { openFoodSheet(t.dataset.id); return; }
