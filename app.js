@@ -1095,7 +1095,8 @@ const MEAL_PLAN = [
 ];
 function foodById(id) { return FOODS.find((f) => f.id === id) || null; }
 function planPick(cat, seed, used) {
-  const list = FOODS.filter((f) => f.cat === cat && used.indexOf(f.id) === -1);
+  const list = FOODS.filter((f) => f.cat === cat && used.indexOf(f.id) === -1 &&
+    !/مقلي|مقلية|محمر/.test(f.n));
   if (!list.length) return null;
   return list[Math.abs(seed) % list.length];
 }
@@ -1116,11 +1117,21 @@ function buildPlan(seed) {
     });
     const want = tg.kcal * m.share;
     if (items.length) {
-      const f0 = foodById(items[0].id);
+      let idx = items.findIndex((it) => {
+        const f = foodById(it.id);
+        return f && (f.cat === 'نشويات' || f.cat === 'مصري');
+      });
+      if (idx < 0) idx = 0;
+      const f0 = foodById(items[idx].id);
       const gap = want - kcal;
       if (f0 && gap > 40) {
-        const extra = Math.min(2.5, Math.round((gap / f0.kcal) * 2) / 2);
-        items[0].qty = Math.max(0.5, Math.round((1 + extra) * 2) / 2);
+        const extra = Math.min(1.5, Math.round((gap / f0.kcal) * 2) / 2);
+        items[idx].qty = Math.max(0.5, Math.round((1 + extra) * 2) / 2);
+      }
+      const after = items.reduce((a, it) => { const f = foodById(it.id); return a + (f ? f.kcal * it.qty : 0); }, 0);
+      if (want - after > 220) {
+        const f2 = planPick('نشويات', sd + mi * 11 + 4, used);
+        if (f2) { used.push(f2.id); items.push({ id: f2.id, qty: 1 }); }
       }
     }
     return { name: m.name, items: items };
