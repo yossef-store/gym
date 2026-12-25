@@ -497,3 +497,32 @@ ul{margin:0;padding:0;list-style:none}
 .delta.up{background:rgba(200,247,81,.14);color:#c8f751}
 .delta.down{background:rgba(247,111,111,.14);color:#f76f6f}
 .delta.same{background:rgba(255,255,255,.06);color:#8b9aab}
+
+/* الوزن وصور التقدم */
+.w-top{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.w-top b{font-size:30px;font-weight:800;color:#eef3f8}
+.w-top span{font-size:12px;color:#8b9aab}
+.w-bars{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:6px}
+.w-bars i{flex:1;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#7fb2ff,#3d6fb8);opacity:.9}
+.shot-strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.shot-card{position:relative;flex:0 0 auto;width:104px;height:132px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#111823;padding:0;cursor:pointer}
+.shot-card img{width:100%;height:100%;object-fit:cover;display:block}
+.shot-meta{position:absolute;inset:auto 0 0 0;font-size:10px;padding:4px 6px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#dbe4ee}
+.shot-view{border-radius:16px;overflow:hidden;background:#0d131a;border:1px solid rgba(255,255,255,.08)}
+.shot-view img{width:100%;display:block;max-height:60vh;object-fit:contain}
+
+/* سجلي — الخط الزمني */
+.tl-card{padding:6px 14px}
+.tl-row{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.tl-row:last-child{border-bottom:0}
+.tl-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#c8f751;margin-top:6px;box-shadow:0 0 0 4px rgba(200,247,81,.12)}
+.tl-body{flex:1;min-width:0}
+.tl-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tl-head b{font-size:13px}
+.tl-head span{font-size:11.5px;color:#8b9aab}
+.tl-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tl-tag{font-size:10.5px;padding:3px 8px;border-radius:8px;background:rgba(255,255,255,.05);color:#a9b6c5}
+.tl-vol{font-size:11px;color:#7d8b9c;margin-top:6px}
+.tl-thumbs{display:flex;gap:8px;margin-top:8px}
+.tl-thumb{width:56px;height:70px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.08);padding:0;background:#111823;cursor:pointer}
+.tl-thumb img{width:100%;height:100%;object-fit:cover;display:block}

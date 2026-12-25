@@ -133,6 +133,23 @@ async function handlePickedPhoto(input) {
 }
 
 async function paintPhotos() {
+  const shots = document.querySelectorAll('img[data-shot-id]:not([data-loaded])');
+  for (const img of shots) {
+    const id = img.dataset.shotId;
+    const entry = (S.shots || []).find((x) => x.id === id);
+    if (entry && entry.d2 && !entry.local) { img.src = entry.d2; img.dataset.loaded = '1'; continue; }
+    try {
+      let url = photoURLs.get(id);
+      if (!url) {
+        const blob = await PhotoStore.get(id);
+        if (!blob) continue;
+        url = URL.createObjectURL(blob);
+        photoURLs.set(id, url);
+      }
+      img.src = url;
+      img.dataset.loaded = '1';
+    } catch (e) {}
+  }
   const imgs = document.querySelectorAll('img[data-photo-id]:not([data-loaded])');
   for (const img of imgs) {
     const id = img.dataset.photoId;
@@ -610,6 +627,8 @@ const defaultState = () => ({
   logs: {},
   sets: {},
   photos: {},
+  body: [],
+  shots: [],
   ai: { key: '', model: '', mode: '', consent: false },
   ui: { tab: 'home', foodCat: 'الكل', query: '' }
 });
@@ -881,6 +900,7 @@ function render() {
       ? (nm ? nm + ' · بريميم ⭐' : 'بريميم ⭐')
       : (nm ? nm + ' · ' + goalWord : 'برنامجك وأكلك');
   }
+  paintPhotos();
   const lock = el('anatomyLock');
   if (lock) lock.hidden = isPremium();
   save();
@@ -1110,6 +1130,173 @@ function viewFood() {
   photoSection();
 }
 
+/* ------------------------- الوزن وصور التقدم ------------------------- */
+function bodyList() { return (S.body || []).slice().sort((a, b) => (a.d < b.d ? -1 : 1)); }
+function lastWeight() {
+  const l = bodyList();
+  if (l.length) return l[l.length - 1];
+  return S.profile && S.profile.weight ? { d: '', kg: +S.profile.weight } : null;
+}
+function shotList() { return (S.shots || []).slice().sort((a, b) => (a.d < b.d ? 1 : -1)); }
+function shotsOn(d) { return (S.shots || []).filter((x) => x.d === d); }
+function dayNameOf(progKey, idx) {
+  const p = PROGRAMS[progKey];
+  return (p && p.days[idx] && p.days[idx].name) || '';
+}
+function workoutDaysList() {
+  const out = [];
+  Object.keys(S.sets || {}).sort().reverse().forEach((d) => {
+    const rec = S.sets[d] || {};
+    let count = 0, vol = 0;
+    const tags = {};
+    Object.keys(rec).forEach((k) => {
+      const v = setEntry(rec[k]);
+      if (!v) return;
+      count++;
+      vol += (v.kg || 0) * (v.reps || 0);
+      const parts = k.split(':');
+      const tag = (PROGRAMS[parts[0]] ? PROGRAMS[parts[0]].short : parts[0]) + ' · ' + dayNameOf(parts[0], +parts[1]);
+      tags[tag] = (tags[tag] || 0) + 1;
+    });
+    if (count) out.push({ d: d, count: count, vol: Math.round(vol), tags: Object.keys(tags) });
+  });
+  return out;
+}
+
+let pendingWeight = null;
+function openWeightSheet() {
+  const lw = lastWeight();
+  pendingWeight = lw ? lw.kg : 70;
+  drawWeightSheet();
+}
+function drawWeightSheet() {
+  const l = bodyList();
+  const prev = l.length ? l[l.length - 1] : null;
+  openSheet(
+    '<h3>وزنك النهاردة</h3>' +
+    '<p class="sub">سجّل وزنك كل أسبوع — بنرسملك الخط عشان تشوف الاتجاه.</p>' +
+    '<div class="stepper"><span>الوزن (كجم)</span><div class="step-ctl">' +
+      '<button data-action="w-down">−</button><b id="wVal">' + pendingWeight + '</b><button data-action="w-up">+</button></div></div>' +
+    (prev ? '<p class="note">آخر تسجيل: ' + prev.kg + ' كجم' + (prev.d ? ' · ' + prev.d : '') + '</p>' : '') +
+    '<button class="btn primary block" data-action="confirm-weight">احفظ الوزن</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+}
+
+function openShotSheet() {
+  openSheet(
+    '<h3>صورة تقدم</h3>' +
+    '<p class="sub">صوّر نفسك بنفس الوضعية كل أسبوع — الفرق بيبان في الصور أكتر من المراية.</p>' +
+    '<button class="btn primary block" data-action="shot-kind" data-kind="أمامي">أمامي</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="shot-kind" data-kind="جانبي">جانبي</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="shot-kind" data-kind="خلفي">خلفي</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+}
+
+function pickShotFile(kind) {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*';
+  inp.onchange = () => { if (inp.files && inp.files[0]) saveShot(inp.files[0], kind); };
+  inp.click();
+}
+async function saveShot(file, kind) {
+  const id = 'prog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  const entry = { id: id, d: todayKey(), kind: kind || 'أمامي', t: hhmm(new Date()) };
+  let stored = false;
+  try {
+    const blob = await shrinkImage(file, 900, 0.75);
+    await PhotoStore.put(id, blob);
+    stored = true;
+  } catch (e) { stored = false; }
+  if (!stored) {
+    try { entry.d2 = await blobToDataURL(await shrinkImage(file, 520, 0.6)); }
+    catch (e2) { toast('مقدرتش أقرا الصورة، جرّب تاني'); return; }
+  }
+  S.shots.push(entry);
+  save(); closeSheet(); render();
+  toast('صورة التقدم اتحفظت ✓');
+}
+
+function openShotViewer(id) {
+  const e = (S.shots || []).find((x) => x.id === id);
+  if (!e) return;
+  openSheet(
+    '<h3>صورة ' + esc(e.kind || '') + '</h3>' +
+    '<p class="sub">' + esc(e.d) + (e.t ? ' · ' + esc(e.t) : '') + '</p>' +
+    '<div class="shot-view"><img alt="صورة تقدم" data-shot-id="' + e.id + '"' + (e.d2 ? ' src="' + e.d2 + '" data-loaded="1"' : '') + '></div>' +
+    '<div style="height:12px"></div>' +
+    '<button class="btn ghost block" data-action="del-shot" data-id="' + e.id + '">امسح الصورة</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
+  paintPhotos();
+}
+
+function weightCard() {
+  const l = bodyList();
+  const lw = lastWeight();
+  const first = l.length ? l[0] : null;
+  const diff = l.length > 1 ? Math.round((lw.kg - first.kg) * 10) / 10 : 0;
+  const vals = l.slice(-8);
+  const max = vals.length ? Math.max.apply(null, vals.map((x) => x.kg)) : 0;
+  const min = vals.length ? Math.min.apply(null, vals.map((x) => x.kg)) : 0;
+  const span = Math.max(1, max - min);
+  const bars = vals.map((x) => '<i style="height:' + Math.max(14, Math.round(((x.kg - min) / span) * 76) + 24) + '%"></i>').join('');
+  return '<section class="section">' +
+    '<div class="section-head"><h2>وزنك</h2><button class="link" data-action="open-weight">سجّل وزن</button></div>' +
+    '<div class="card">' +
+      '<div class="w-top"><b>' + (lw ? lw.kg : '—') + '</b><span>كجم</span>' +
+        (l.length > 1 ? '<span class="delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'same') + '">' + (diff > 0 ? '+' : '') + diff + ' كجم</span>' : '') +
+      '</div>' +
+      (vals.length ? '<div class="w-bars">' + bars + '</div><p class="note">آخر ' + vals.length + ' تسجيل</p>' : '<p class="note">لسه مفيش تسجيلات — دوس «سجّل وزن».</p>') +
+    '</div>' +
+  '</section>';
+}
+
+function shotsCard() {
+  const list = shotList();
+  return '<section class="section">' +
+    '<div class="section-head"><h2>صور التقدم</h2><button class="link" data-action="open-shot">+ صورة</button></div>' +
+    (list.length
+      ? '<div class="shot-strip">' + list.slice(0, 12).map((x) =>
+          '<button class="shot-card" data-action="open-shot-view" data-id="' + x.id + '">' +
+            '<img alt="صورة تقدم" data-shot-id="' + x.id + '"' + (x.d2 ? ' src="' + x.d2 + '" data-loaded="1"' : '') + '>' +
+            '<span class="shot-meta">' + esc(x.kind || '') + ' · ' + esc(x.d.slice(5)) + '</span>' +
+          '</button>').join('') + '</div>'
+      : '<div class="card photo-empty"><b>مفيش صور تقدم لسه</b><span>صوّر نفسك كل أسبوع بنفس الوضعية، والفرق هيبان.</span>' +
+        '<div style="height:10px"></div><button class="btn sm" data-action="open-shot">صوّر تقدمك</button></div>') +
+  '</section>';
+}
+
+function timelineCard() {
+  const days = workoutDaysList().slice(0, 14);
+  if (!days.length) {
+    return '<section class="section">' +
+      '<div class="section-head"><h2>سجلي</h2></div>' +
+      '<div class="card photo-empty"><b>لسه مفيش تمرين مسجّل</b><span>أول ما تسجّل مجموعات في التمرين، هتلاقي هنا سجلك بالصور والأرقام.</span></div>' +
+    '</section>';
+  }
+  const rows = days.map((w) => {
+    const shots = shotsOn(w.d);
+    const thumbs = shots.slice(0, 4).map((x) =>
+      '<button class="tl-thumb" data-action="open-shot-view" data-id="' + x.id + '"><img alt="صورة تقدم" data-shot-id="' + x.id + '"' + (x.d2 ? ' src="' + x.d2 + '" data-loaded="1"' : '') + '></button>').join('');
+    return '<div class="tl-row">' +
+      '<div class="tl-dot"></div>' +
+      '<div class="tl-body">' +
+        '<div class="tl-head"><b>' + esc(w.d) + '</b><span>' + w.count + ' مجموعة</span></div>' +
+        '<div class="tl-tags">' + w.tags.map((t) => '<span class="tl-tag">' + esc(t) + '</span>').join('') + '</div>' +
+        (w.vol ? '<div class="tl-vol">حجم التمرين: ' + num(w.vol) + ' كجم</div>' : '') +
+        (thumbs ? '<div class="tl-thumbs">' + thumbs + '</div>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+  return '<section class="section">' +
+    '<div class="section-head"><h2>سجلي</h2><span class="note">آخر ' + days.length + ' يوم تمرين</span></div>' +
+    '<div class="card tl-card">' + rows + '</div>' +
+  '</section>';
+}
+
 function viewHistory() {
   const tg = targets(S.profile);
   const st = weekStats();
@@ -1159,7 +1346,7 @@ function viewHistory() {
     '</div>';
   }).join('');
 
-  return (progRows
+  return timelineCard() + weightCard() + shotsCard() + (progRows
     ? '<section class="section">' +
         '<div class="section-head"><h2>تقدم الأوزان</h2><span class="note">' + esc(day.name) + '</span></div>' +
         '<div class="card">' + progRows + '</div>' +
@@ -1521,6 +1708,34 @@ document.addEventListener('click', (e) => {
     save(); closeSheet(); render();
     startRest(75, p.name);
     toast(p.kg ? ('اتسجلت ' + p.kg + ' كجم × ' + p.reps) : 'المجموعة اتسجلت');
+    return;
+  }
+  if (a === 'open-weight') { openWeightSheet(); return; }
+  if (a === 'w-up' || a === 'w-down') {
+    if (pendingWeight == null) return;
+    pendingWeight = Math.max(30, Math.round((pendingWeight + (a === 'w-up' ? 0.5 : -0.5)) * 10) / 10);
+    const v = el('wVal'); if (v) v.textContent = pendingWeight;
+    return;
+  }
+  if (a === 'confirm-weight') {
+    if (pendingWeight == null) return;
+    S.body = S.body || [];
+    const d = todayKey();
+    const hit = S.body.find((x) => x.d === d);
+    if (hit) hit.kg = pendingWeight; else S.body.push({ d: d, kg: pendingWeight });
+    if (S.profile) S.profile.weight = String(pendingWeight);
+    save(); closeSheet(); render();
+    toast('الوزن اتسجل: ' + pendingWeight + ' كجم');
+    return;
+  }
+  if (a === 'open-shot') { openShotSheet(); return; }
+  if (a === 'shot-kind') { closeSheet(); pickShotFile(t.dataset.kind); return; }
+  if (a === 'open-shot-view') { openShotViewer(t.dataset.id); return; }
+  if (a === 'del-shot') {
+    const id = t.dataset.id;
+    S.shots = (S.shots || []).filter((x) => x.id !== id);
+    PhotoStore.del(id).catch(() => {});
+    save(); closeSheet(); render(); toast('الصورة اتمسحت');
     return;
   }
   if (a === 'rest-add') { if (rest.until) rest.until += 15000; drawRest(); return; }
