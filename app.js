@@ -203,6 +203,8 @@ function openPhotoSheet() {
         : '<p class="sub" style="margin-top:14px">' + (aiState() === 'wait' ? 'تحليل الـAI لسه مش متفعّل — بيتظبط على السيرفر. ' : 'تحليل الـAI مش مفعّل. ') +
           '<button class="link" data-action="open-ai" style="color:var(--acc);font-weight:700">حط مفتاح مجاني</button>' +
           ' وكل صورة تتقرا لوحدها.</p>')) +
+    '<p class="sub" style="margin-top:14px">التحليل مش دايماً متاح؟ ابنِ الوجبة بنفسك من غير صور. ' +
+      '<button class="link" data-action="open-builder" style="color:var(--acc);font-weight:700">ابنِ وجبتك</button></p>' +
     (today.length ? '<p class="sub" style="margin-top:8px">صور النهاردة: ' + today.length + ' صورة</p>' : '') +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
@@ -1231,7 +1233,8 @@ function viewFood() {
   const q = (S.ui.query || '').trim();
   const list = FOODS.filter((f) => (S.ui.foodCat === 'الكل' || f.cat === S.ui.foodCat) && (!q || f.n.includes(q) || f.cat.includes(q))).slice(0, 40);
 
-  return mealPlanSection() + '<section class="section">' +
+  return '<section class="section"><button class="btn ghost block" data-action="open-builder">🍽️ ابنِ وجبتك بنفسك — من غير تحليل</button></section>' +
+  mealPlanSection() + '<section class="section">' +
     '<div class="card" style="padding:14px">' +
       '<div class="macro-line" style="margin-bottom:8px"><span>سعرات النهاردة</span><b>' + num(t.kcal) + ' / ' + num(tg ? tg.kcal : 0) + '</b></div>' +
       '<div class="bar a"><i style="width:' + (tg && tg.kcal ? Math.min(100, Math.round((t.kcal / tg.kcal) * 100)) : 0) + '%"></i></div>' +
@@ -1628,6 +1631,54 @@ async function openRequestsSheet() {
     (list.length ? '<p class="sub">' + list.length + ' طلب مستني موافقة.</p>' + rows
       : '<p class="sub">مفيش طلبات مستنية دلوقتي.</p>') +
     '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+}
+
+/* ------------------------- ابنِ وجبتك بنفسك (من غير AI) ------------------------- */
+let build = null;   // [{id, qty}]
+let buildCat = 'الكل';
+function buildTotals() {
+  const t = { kcal: 0, pro: 0, carb: 0, fat: 0 };
+  (build || []).forEach((it) => {
+    const f = foodById(it.id);
+    if (!f) return;
+    t.kcal += f.kcal * it.qty; t.pro += f.pro * it.qty; t.carb += f.carb * it.qty; t.fat += f.fat * it.qty;
+  });
+  return t;
+}
+function openBuilder() {
+  if (!build) build = [];
+  buildCat = 'الكل';
+  drawBuilder();
+}
+function drawBuilder() {
+  const t = buildTotals();
+  const cats = ['الكل'].concat(FOOD_CATS.filter((c) => c !== 'الكل'));
+  const chips = cats.map((c) => '<button class="chip' + (c === buildCat ? ' on' : '') + '" data-action="build-cat" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('');
+  const list = FOODS.filter((f) => buildCat === 'الكل' || f.cat === buildCat).slice(0, 40);
+  const rows = list.map((f) => {
+    const hit = build.find((x) => x.id === f.id);
+    return '<div class="b-row"><div class="b-info"><b>' + esc(f.n) + '</b><span>' + esc(f.p) + ' · ' + num(f.kcal) + ' سعرة</span></div>' +
+      (hit
+        ? '<div class="step-ctl"><button data-action="b-down" data-id="' + f.id + '">−</button><b>' + hit.qty + '</b><button data-action="b-up" data-id="' + f.id + '">+</button></div>'
+        : '<button class="b-add" data-action="b-add" data-id="' + f.id + '">أضف</button>') +
+    '</div>';
+  }).join('');
+  const picked = (build || []).map((it) => {
+    const f = foodById(it.id);
+    if (!f) return '';
+    return '<div class="mp-item"><span>' + esc(f.n) + (it.qty !== 1 ? ' × ' + it.qty : '') + '</span><b>' + num(f.kcal * it.qty) + '</b></div>';
+  }).join('');
+  openSheet(
+    '<h3>ابنِ وجبتك</h3>' +
+    '<p class="sub">اختار الأكل والكمية — السعرات والبروتين بيتحسبوا على طول من غير أي تحليل.</p>' +
+    '<div class="mp-sum"><b>' + num(t.kcal) + '</b><span>سعرة</span><span class="delta same">' + num(t.pro) + ' جم بروتين</span></div>' +
+    (picked ? '<div class="b-picked">' + picked + '</div>' : '') +
+    '<div class="chips" style="margin:10px 0">' + chips + '</div>' +
+    '<div class="b-list">' + rows + '</div>' +
+    '<div style="height:10px"></div>' +
+    (build.length ? '<button class="btn primary block" data-action="build-save">أضف الوجبة لسجل النهاردة</button><div style="height:10px"></div>' : '') +
+    '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
 }
 
 function viewHistory() {
@@ -2136,6 +2187,41 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a === 'rem-ics') { downloadIcs(); return; }
+  if (a === 'open-builder') { openBuilder(); return; }
+  if (a === 'build-cat') { buildCat = t.dataset.cat; drawBuilder(); return; }
+  if (a === 'b-add') {
+    if (!build) build = [];
+    const id = t.dataset.id;
+    if (!build.find((x) => x.id === id)) build.push({ id: id, qty: 1 });
+    drawBuilder();
+    return;
+  }
+  if (a === 'b-up' || a === 'b-down') {
+    const id = t.dataset.id;
+    const it = (build || []).find((x) => x.id === id);
+    if (!it) return;
+    it.qty = Math.max(0, Math.round((it.qty + (a === 'b-up' ? 0.5 : -0.5)) * 2) / 2);
+    if (it.qty === 0) build = build.filter((x) => x.id !== id);
+    drawBuilder();
+    return;
+  }
+  if (a === 'build-save') {
+    if (!build || !build.length) return;
+    const list = S.logs[todayKey()] || (S.logs[todayKey()] = []);
+    build.forEach((it) => {
+      const f = foodById(it.id);
+      if (!f) return;
+      list.push({
+        uid: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        fid: f.id, name: f.n, portion: f.p, qty: it.qty,
+        kcal: f.kcal, pro: f.pro, carb: f.carb, fat: f.fat
+      });
+    });
+    build = null;
+    save(); closeSheet(); render();
+    toast('الوجبة اتضافت لسجل النهاردة');
+    return;
+  }
   if (a === 'open-weight') { openWeightSheet(); return; }
   if (a === 'w-up' || a === 'w-down') {
     if (pendingWeight == null) return;
