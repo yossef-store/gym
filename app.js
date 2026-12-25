@@ -394,12 +394,13 @@ function aiReplyText(mode, json) {
   return cand.content.parts.map((part) => part.text || '').join('');
 }
 
-function proxyErrorText(status, code) {
+function proxyErrorText(status, code, detail) {
   if (status === 413) return 'الصورة كبيرة على التحليل. جرّب صورة تانية.';
   if (status === 429) {
     if (code === 'burst') return 'استنى دقيقة وجرّب تاني.';
     if (code === 'daily_cap') return 'التحليل وصل حده النهاردة على التطبيق كله. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
     if (code === 'ip_cap') return 'وصلت حد التحليل النهاردة. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
+    if (code === 'quota' || /quota/i.test(String(detail || ''))) return 'رصيد تحليل الصور خلص من جوجل. بيرجع لوحده بعد منتصف الليل بتوقيت المحيط الهادي (حوالي ١٠ الصبح بتوقيتك). عايزه شغال علطول؟ فعّل الدفع على مفتاح جوجل أو حط مفتاحك من الإعدادات.';
     return 'السيرفر مشغول دلوقتي — استنى دقيقة وجرّب تاني.';
   }
   if (status === 503) return 'التحليل مش متظبط على السيرفر لسه.';
@@ -426,9 +427,9 @@ async function aiAnalyzeProxy(data) {
     throw e;
   }
   if (!res.ok) {
-    let code = '';
-    try { const errJson = await res.json(); code = (errJson && errJson.error) || ''; } catch (e2) {}
-    const e = new Error(proxyErrorText(res.status, code));
+    let code = '', detail = '';
+    try { const errJson = await res.json(); code = (errJson && errJson.error) || ''; detail = (errJson && errJson.detail) || ''; } catch (e2) {}
+    const e = new Error(proxyErrorText(res.status, code, detail));
     e.status = res.status;
     throw e;
   }
