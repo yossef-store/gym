@@ -903,6 +903,8 @@ function render() {
     return;
   }
   document.body.classList.remove('locked');
+  document.body.classList.remove('landing');
+  if (tab === 'dash' && !(session() || {}).owner) { S.ui.tab = 'home'; save(); }
   const tb2 = el('tabbar'); if (tb2) tb2.hidden = false;
   const pa2 = el('btnAnatomy'); if (pa2) pa2.style.display = '';
   const pb2 = el('btnProfile'); if (pb2) pb2.style.display = '';
@@ -2115,7 +2117,7 @@ document.addEventListener('click', (e) => {
   if (a === 'close-sheet') { closeSheet(); return; }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
-  if (!session() && ['auth-mode', 'auth-submit'].indexOf(a) === -1) {
+  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin'].indexOf(a) === -1) {
     if (a !== 'open-premium-form') { toast('اعمل حساب الأول عشان تستخدم التطبيق'); return; }
   }
 
@@ -2147,7 +2149,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'logout') {
     apiCall('/api/signout', { method: 'POST', body: '{}' }).catch(() => {});
-    setSession(null); closeSheet(); render();
+    setSession(null); S.ui.entered = false; S.ui.tab = 'home'; S.dash = null; closeSheet(); render();
     toast('اتسجلت خروج');
     return;
   }
