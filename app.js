@@ -877,10 +877,20 @@ function render() {
   const view = el('view');
   const tab = S.ui.tab;
   if (!session()) {
+    // بوابة إجبارية: مفيش تصفح من غير حساب
+    document.body.classList.add('locked');
+    const tb = el('tabbar'); if (tb) tb.hidden = true;
+    const pa = el('btnAnatomy'); if (pa) pa.style.display = 'none';
+    const pb = el('btnProfile'); if (pb) pb.style.display = 'none';
+    const bs = el('brandSub'); if (bs) bs.textContent = 'حسابك يبدأ من هنا';
     view.innerHTML = viewAuth();
     document.querySelectorAll('.tab').forEach((b) => b.classList.remove('is-active'));
     return;
   }
+  document.body.classList.remove('locked');
+  const tb2 = el('tabbar'); if (tb2) tb2.hidden = false;
+  const pa2 = el('btnAnatomy'); if (pa2) pa2.style.display = '';
+  const pb2 = el('btnProfile'); if (pb2) pb2.style.display = '';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
   if (tab === 'home') view.innerHTML = viewHome();
   else if (tab === 'workout') view.innerHTML = viewWorkout();
@@ -1946,6 +1956,11 @@ document.addEventListener('click', (e) => {
   const a = t.dataset.action;
 
   if (a === 'close-sheet') { closeSheet(); return; }
+
+  // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
+  if (!session() && ['auth-mode', 'auth-submit'].indexOf(a) === -1) {
+    if (a !== 'open-premium-form') { toast('اعمل حساب الأول عشان تستخدم التطبيق'); return; }
+  }
 
   if (a === 'add-food') { S.ui.tab = 'food'; render(); setTimeout(() => { const s = el('foodSearch'); if (s) s.focus(); }, 50); return; }
 
