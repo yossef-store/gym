@@ -1431,6 +1431,91 @@ function timelineCard() {
   '</section>';
 }
 
+/* ------------------------- التذكير بالتمرين ------------------------- */
+const DAY_SHORT = ['حد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'];
+function remind() {
+  if (!S.remind || typeof S.remind !== 'object') S.remind = { on: false, days: [0, 2, 4], time: '19:00', last: '' };
+  if (!Array.isArray(S.remind.days)) S.remind.days = [];
+  return S.remind;
+}
+function notify(title, body) {
+  try {
+    if (window.Notification && Notification.permission === 'granted') {
+      new Notification(title, { body: body, icon: './icon-192.png' });
+      return;
+    }
+  } catch (e) {}
+  toast(title + ' — ' + body);
+}
+function checkReminder() {
+  const r = remind();
+  if (!r.on) return;
+  const now = new Date();
+  if (r.days.indexOf(now.getDay()) === -1) return;
+  const parts = String(r.time || '19:00').split(':');
+  const target = new Date(now);
+  target.setHours(+parts[0] || 19, +parts[1] || 0, 0, 0);
+  const diff = now - target;
+  if (diff < 0 || diff > 90000) return;
+  const k = todayKey();
+  if (r.last === k) return;
+  const worked = Object.keys(S.sets[k] || {}).some((x) => setEntry(S.sets[k][x]));
+  if (worked) return;
+  r.last = k; save();
+  notify('وقت التمرين 💪', 'النهاردة يوم تمرين — افتح التطبيق وابدأ.');
+}
+function openRemindSheet() {
+  const r = remind();
+  const chips = DAY_SHORT.map((d, i) =>
+    '<button class="chip' + (r.days.indexOf(i) > -1 ? ' on' : '') + '" data-action="rem-day" data-d="' + i + '">' + d + '</button>').join('');
+  openSheet(
+    '<h3>تذكير التمرين</h3>' +
+    '<p class="sub">اختار الأيام والوقت — التطبيق يفكّرك، وتحطه في تقويم تليفونك كمان عشان يوصلك حتى لو التطبيق مقفول.</p>' +
+    '<div class="stepper"><span>التذكير</span><div class="step-ctl">' +
+      '<button data-action="rem-toggle" class="' + (r.on ? 'on' : '') + '" style="width:auto;padding:0 14px">' + (r.on ? 'مفعّل ✓' : 'مقفول') + '</button></div></div>' +
+    '<div class="chips" style="margin-bottom:12px">' + chips + '</div>' +
+    '<div class="stepper"><span>الوقت</span><div class="step-ctl">' +
+      '<input id="remTime" type="time" value="' + esc(r.time || '19:00') + '" style="background:transparent;border:0;color:#c8f751;font-family:inherit;font-size:16px;font-weight:800"></div></div>' +
+    '<button class="btn primary block" data-action="rem-save">احفظ</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="rem-ics">حط التذكير في تقويم تليفوني</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
+}
+function downloadIcs() {
+  const r = remind();
+  const days = r.days.length ? r.days : [0, 2, 4];
+  const parts = String(r.time || '19:00').split(':');
+  const hh = +parts[0] || 19, mm = +parts[1] || 0;
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (x) => '' + x.getFullYear() + pad(x.getMonth() + 1) + pad(x.getDate());
+  let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Tamreen//Gym//AR\r\nCALSCALE:GREGORIAN\r\n';
+  days.forEach((wd) => {
+    const d = new Date();
+    while (d.getDay() !== wd) d.setDate(d.getDate() + 1);
+    const s0 = new Date(d); s0.setHours(hh, mm, 0, 0);
+    const e0 = new Date(s0.getTime() + 60 * 60000);
+    ics += 'BEGIN:VEVENT\r\nUID:tamreen-' + wd + '-' + Date.now() + '@gym\r\n' +
+      'DTSTAMP:' + ymd(new Date()) + 'T000000Z\r\n' +
+      'DTSTART:' + ymd(s0) + 'T' + pad(hh) + pad(mm) + '00\r\n' +
+      'DTEND:' + ymd(e0) + 'T' + pad(e0.getHours()) + pad(e0.getMinutes()) + '00\r\n' +
+      'RRULE:FREQ=WEEKLY;COUNT=12\r\n' +
+      'SUMMARY:تمرين 💪\r\n' +
+      'DESCRIPTION:افتح تطبيق تمرين وابدأ تمرينك\r\n' +
+      'END:VEVENT\r\n';
+  });
+  ics += 'END:VCALENDAR\r\n';
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tamreen-reminder.ics';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  toast('ملف التذكير اتنزّل — افتحه وضيفه للتقويم');
+}
+
 function viewHistory() {
   const tg = targets(S.profile);
   const st = weekStats();
@@ -1659,6 +1744,7 @@ function openAccountSheet() {
         ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
         : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح وتحليل الأكل بالـAI' })) +
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
+      acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مقفول') }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
     '</div>' +
@@ -1871,6 +1957,35 @@ document.addEventListener('click', (e) => {
     toast(added + ' عنصر اتضاف لسجل النهاردة');
     return;
   }
+  if (a === 'open-remind') { openRemindSheet(); return; }
+  if (a === 'rem-toggle') {
+    const r = remind();
+    r.on = !r.on;
+    save();
+    if (r.on && window.Notification && Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch (e) {}
+    }
+    openRemindSheet();
+    return;
+  }
+  if (a === 'rem-day') {
+    const r = remind();
+    const d = +t.dataset.d;
+    const i = r.days.indexOf(d);
+    if (i > -1) r.days.splice(i, 1); else r.days.push(d);
+    save(); openRemindSheet();
+    return;
+  }
+  if (a === 'rem-save') {
+    const r = remind();
+    const inp = el('remTime');
+    if (inp && inp.value) r.time = inp.value;
+    if (!r.on) r.on = true;
+    save(); closeSheet(); render();
+    toast('التذكير اتحفظ · ' + r.time);
+    return;
+  }
+  if (a === 'rem-ics') { downloadIcs(); return; }
   if (a === 'open-weight') { openWeightSheet(); return; }
   if (a === 'w-up' || a === 'w-down') {
     if (pendingWeight == null) return;
@@ -2004,6 +2119,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 render();
 bootSession();
 checkAiServer();
+setInterval(checkReminder, 30000);
 /* جاي من صفحة مقفولة؟ (#premium) نفتح فورم البريميم على طول */
 if (location.hash === '#premium') {
   history.replaceState(null, '', location.pathname + location.search);
