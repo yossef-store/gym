@@ -1547,17 +1547,24 @@ async function runFormCheck(file) {
   } catch (e) { b64 = ''; }
   if (!b64) { openSheet('<h3>مقدرتش أقرا الصورة</h3><p class="sub">جرّب صورة تانية.</p><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'); return; }
   let parsed = null, errText = '';
-  try {
+  const sendOnce = async () => {
     const res = await fetchWithTimeout(aiProxy() + '/api/form', {
       method: 'POST',
       headers: apiHeaders(),
       body: JSON.stringify({ image: b64, exercise: formEx })
     }, 55000);
-    const j = await res.json();
+    const j = await res.json().catch(() => null);
+    return { res: res, j: j };
+  };
+  try {
+    let out = await sendOnce();
+    if (!out.res.ok && out.j && out.j.status === 504) out = await sendOnce();   // الموديل بطيء: محاولة تانية
+    const res = out.res, j = out.j;
     if (!res.ok) {
       errText = j && j.error === 'premium' ? 'تصحيح الأداء متاح مع بريميم.' :
         j && j.error === 'daily_cap' ? 'وصلنا حد التحليل النهاردة — جرّب بكرة.' :
         j && j.error === 'ip_cap' ? 'وصلت حد التحليل النهاردة — جرّب بكرة.' :
+        j && j.status === 504 ? 'الموديل بطيء دلوقتي — جرّب تاني بعد شوية.' :
         'التحليل مشي غلط، جرّب تاني.';
     } else {
       parsed = parseJsonLoose(j && j.text);
