@@ -1834,6 +1834,50 @@ function viewUsers() {
     (rows || '<p class="sub">لسه مفيش حد.</p>') + '</div>' +
     '<div style="height:12px"></div><button class="btn ghost block" data-action="dash-back">رجع للوحة التحكم</button></section>';
 }
+function userWorkoutDays(d, limit) {
+  const sets = d.sets || {};
+  const dates = Object.keys(sets).filter((k) => Object.keys(sets[k] || {}).length).sort().reverse().slice(0, limit || 10);
+  return dates.map((k) => {
+    const rec = sets[k] || {};
+    const groups = {};
+    Object.keys(rec).forEach((key) => {
+      const parts = key.split(':');
+      if (parts.length !== 4) return;
+      const g = parts.slice(0, 3).join(':');
+      (groups[g] = groups[g] || []).push({ si: +parts[3], val: rec[key] });
+    });
+    const rows = Object.keys(groups).map((g) => {
+      const parts = g.split(':');
+      const prog = PROGRAMS[parts[0]];
+      const day = prog && prog.days[+parts[1]];
+      const ex = day && day.ex[+parts[2]];
+      const list = groups[g].sort((a, b) => a.si - b.si).map((x) => {
+        const v = x.val;
+        if (v && typeof v === 'object') {
+          const kg = Number(v.kg) || 0, rp = Number(v.reps) || 0;
+          if (kg && rp) return kg + ' كجم × ' + rp;
+          if (rp) return rp + ' تكرار';
+          if (kg) return kg + ' كجم';
+          return 'تم';
+        }
+        return 'تم';
+      }).filter(Boolean).join(' · ');
+      return { name: (ex && ex.n) || 'تمرين', plan: (ex && ex.r) || '', sets: list, dayName: (day && day.name) || '' };
+    });
+    return { date: k, dayName: (rows[0] && rows[0].dayName) || '', rows: rows };
+  });
+}
+function userFoodDays(d, limit) {
+  const logs = d.logs || {};
+  const dates = Object.keys(logs).filter((k) => (logs[k] || []).length).sort().reverse().slice(0, limit || 7);
+  return dates.map((k) => ({
+    date: k,
+    items: logs[k] || [],
+    kcal: Math.round(userKcal(logs[k])),
+    pro: Math.round(userProtein(logs[k]))
+  }));
+}
+
 function viewUser() {
   const v = USER_VIEW;
   const head = '<div class="section-head"><h2>بيانات المستخدم</h2><button class="link" data-action="dash-back">رجوع</button></div>';
@@ -1882,9 +1926,23 @@ function viewUser() {
     '<div class="kv"><span>أيام تمرين آخر ٣٠ يوم</span><b>' + last30.length + '</b></div>' +
     '<div class="kv"><span>أيام مسجّل فيها أكل</span><b>' + foodDays.length + '</b></div>' +
     (lastWeights ? '<div style="height:8px"></div>' + lastWeights : '') + '</div>';
-  const logCard = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">سجله آخر ٧ أيام</h2></div>' +
-    week + '<p class="note" style="margin-top:8px">الصور (قبل/بعد) بتتخزن على تليفونه هو بس — مش بتوصل للسيرفر.</p></div>';
-  return '<section class="section">' + head + acct + sub + profile + progCard + logCard +
+  const logCard = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">نشاطه آخر ٧ أيام</h2></div>' + week + '</div>';
+  const workouts = userWorkoutDays(d, 10);
+  const food = userFoodDays(d, 7);
+  const workoutCard = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">تمارينه بالتفصيل</h2></div>' +
+    (workouts.length ? workouts.map((day) =>
+      '<div class="log-day"><div class="log-day-head"><b>' + esc(fmtDate(day.date)) + '</b><span>' + esc(day.dayName) + '</span></div>' +
+      day.rows.map((r) => '<div class="log-item"><b>' + esc(r.name) + '</b><span>' + esc(r.sets || '—') + '</span></div>').join('') +
+      '</div>').join('')
+      : '<p class="sub">لسه مسجلش أي تمرين.</p>') + '</div>';
+  const foodCard = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">أكله بالتفصيل</h2></div>' +
+    (food.length ? food.map((day) =>
+      '<div class="log-day"><div class="log-day-head"><b>' + esc(fmtDate(day.date)) + '</b><span>' + num(day.kcal) + ' سعرة · ' + num(day.pro) + ' جم بروتين</span></div>' +
+      day.items.map((it) => '<div class="log-item"><b>' + esc(it.name || 'أكل') + '</b><span>' + esc((it.portion || '') + (Number(it.qty) && Number(it.qty) !== 1 ? ' × ' + it.qty : '')) + ' · ' + num(Math.round((Number(it.kcal) || 0) * (Number(it.qty) || 1))) + ' سعرة · ' + num(Math.round((Number(it.pro) || 0) * (Number(it.qty) || 1))) + ' جم</span></div>').join('') +
+      '</div>').join('')
+      : '<p class="sub">لسه مسجلش أكل.</p>') +
+    '<p class="note" style="margin-top:8px">الصور (قبل/بعد) بتتخزن على تليفونه هو بس — مش بتوصل للسيرفر. الأرقام بتتحدث لما التطبيق يزامن.</p></div>';
+  return '<section class="section">' + head + acct + sub + profile + progCard + workoutCard + foodCard + logCard +
     '<div style="height:12px"></div><button class="btn ghost block" data-action="dash-back">رجع للوحة التحكم</button></section>';
 }
 
