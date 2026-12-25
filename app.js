@@ -675,11 +675,14 @@ const round5 = (n) => Math.round(n / 5) * 5;
    الحماية الحقيقية بتحتاج سيرفر يتحقق من الحساب.
    ============================================================ */
 const SESSION_KEY = 'tamreen.session';
-function session() {
-  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; }
-}
+/* الجلسة في الذاكرة بس: كل مرة حد يفتح الموقع أو يعمل ريفريش، لازم يدخل تاني.
+   مفيش توكن بيتحفظ على الجهاز، فمفيش حد بيعدي شاشة الدخول بجلسة قديمة. */
+let MEM_SESSION = null;
+try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* مفيش تخزين */ }
+function session() { return MEM_SESSION; }
 function setSession(s) {
-  try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  MEM_SESSION = s ? s : null;
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* مفيش تخزين */ }
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
 
@@ -886,7 +889,7 @@ function render() {
   if (!session()) {
     // بوابة إجبارية: صفحة تعريف الأول، وبعدها الحساب
     document.body.classList.add('locked');
-    if (!(S.ui && S.ui.entered)) {
+    if (!(S.ui && S.ui.seen)) {
       document.body.classList.add('landing');
       const tb0 = el('tabbar'); if (tb0) tb0.hidden = true;
       const pa0 = el('btnAnatomy'); if (pa0) pa0.style.display = 'none';
@@ -1942,6 +1945,7 @@ function acctRow(o) {
 
 /* ------------------------- شاشة الحساب (أول دخول) ------------------------- */
 let authMode = 'signup';
+let pendingPremium = false;
 function viewAuth() {
   const su = authMode === 'signup';
   return '<section class="section auth-sec">' +
@@ -1984,6 +1988,7 @@ async function authSubmit() {
     applyServerUser(res.user);
     save(); render();
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
+    if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 400); }
     if (!S.profile) setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 300);
   } catch (e) {
     const map = {
@@ -2133,7 +2138,7 @@ document.addEventListener('click', (e) => {
   if (a === 'open-ai') { if (!isPremium()) { openPremiumRequired('تحليل الأكل بالـAI'); return; } openAiSheet(); return; }
   if (a === 'open-account') { openAccountSheet(); return; }
   if (a === 'open-premium-form') { openPremiumForm(); return; }
-  if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } location.href = './gym-muscles/'; return; }
+  if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } location.href = './gym-muscles/#prem=' + encodeURIComponent((session() || {}).tier || 'free') + '&n=' + encodeURIComponent(accountName()); return; }
   if (a === 'auth-mode') { authMode = t.dataset.mode; render(); return; }
   if (a === 'auth-submit') { authSubmit(); return; }
   if (a === 'premium-activate') {
@@ -2151,7 +2156,7 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'logout') {
     apiCall('/api/signout', { method: 'POST', body: '{}' }).catch(() => {});
-    setSession(null); S.ui.entered = false; S.ui.tab = 'home'; S.dash = null; closeSheet(); render();
+    setSession(null); S.ui.seen = true; S.ui.tab = 'home'; S.dash = null; closeSheet(); render();
     toast('اتسجلت خروج');
     return;
   }
@@ -2295,8 +2300,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a === 'rem-ics') { downloadIcs(); return; }
-  if (a === 'land-enter') { S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
-  if (a === 'land-signin') { S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
+  if (a === 'land-enter') { S.ui.seen = true; S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
+  if (a === 'land-signin') { S.ui.seen = true; S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
   if (a === 'open-dashboard') { openDashboard(); return; }
   if (a === 'dash-refresh') { S.dash = null; openDashboard(); return; }
   if (a === 'dash-close') { S.ui.tab = 'home'; render(); return; }
@@ -2473,6 +2478,7 @@ let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; });
 
 /* أول تشغيل: نفتح بياناتك على طول */
+if (S.ui && S.ui.seen) authMode = 'signin';
 render();
 bootSession();
 checkAiServer();
@@ -2481,6 +2487,7 @@ setInterval(checkReminder, 30000);
 /* جاي من صفحة مقفولة؟ (#premium) نفتح فورم البريميم على طول */
 if (location.hash === '#premium') {
   history.replaceState(null, '', location.pathname + location.search);
-  setTimeout(openPremiumForm, 300);
+  if (session()) setTimeout(openPremiumForm, 300);
+  else { pendingPremium = true; render(); }
 }
 if (session() && !S.profile) { setTimeout(() => { if (!el('sheetWrap').hidden) return; draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 600); }

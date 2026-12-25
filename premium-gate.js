@@ -7,6 +7,15 @@
   var KEY = 'tamreen.v1';
   var sess = null;
   try { sess = JSON.parse(localStorage.getItem('tamreen.session') || 'null'); } catch (e) { sess = null; }
+  /* الجلسة مبقتش بتتحفظ على الجهاز، فالتطبيق بيمرّر الاشتراك في الـhash وقت الفتح بس */
+  if (!sess && location.hash) {
+    var hm = /(?:^#|&)prem=([^&]*)/.exec(location.hash);
+    var hn = /(?:^#|&)n=([^&]*)/.exec(location.hash);
+    if (hm) {
+      sess = { tier: decodeURIComponent(hm[1] || 'free'), name: hn ? decodeURIComponent(hn[1] || '') : '' };
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    }
+  }
   var state = {};
   try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
   var premium = !!(sess && sess.tier === 'premium');
