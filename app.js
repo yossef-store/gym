@@ -1552,7 +1552,7 @@ async function runFormCheck(file) {
   openSheet('<h3>بنتحقق من الأداء…</h3><p class="sub">التحليل بياخد من ١٠ لـ ٤٥ ثانية. استنى شوية.</p>');
   let b64 = '';
   try {
-    const small = await shrinkImage(file, 900, 0.7);
+    const small = await shrinkImage(file, 640, 0.6);
     b64 = String(await blobToDataURL(small)).split(',')[1] || '';
   } catch (e) { b64 = ''; }
   if (!b64) { openSheet('<h3>مقدرتش أقرا الصورة</h3><p class="sub">جرّب صورة تانية.</p><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'); return; }
@@ -1562,13 +1562,12 @@ async function runFormCheck(file) {
       method: 'POST',
       headers: apiHeaders(),
       body: JSON.stringify({ image: b64, exercise: formEx })
-    }, 55000);
+    }, 95000);
     const j = await res.json().catch(() => null);
     return { res: res, j: j };
   };
   try {
-    let out = await sendOnce();
-    if (!out.res.ok && out.j && out.j.status === 504) out = await sendOnce();   // الموديل بطيء: محاولة تانية
+    const out = await sendOnce();
     const res = out.res, j = out.j;
     if (!res.ok) {
       errText = j && j.error === 'premium' ? 'تصحيح الأداء متاح مع بريميم.' :
