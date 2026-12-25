@@ -399,11 +399,13 @@ function proxyErrorText(status, code) {
   if (status === 429) {
     if (code === 'burst') return 'استنى دقيقة وجرّب تاني.';
     if (code === 'daily_cap') return 'التحليل وصل حده النهاردة على التطبيق كله. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
-    return 'وصلت حد التحليل النهاردة. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
+    if (code === 'ip_cap') return 'وصلت حد التحليل النهاردة. جرّب بكرة، أو حط مفتاحك انت من الإعدادات.';
+    return 'السيرفر مشغول دلوقتي — استنى دقيقة وجرّب تاني.';
   }
   if (status === 503) return 'التحليل مش متظبط على السيرفر لسه.';
   if (status === 400) return 'الصورة مش واضحة للموديل. جرّب صورة تانية.';
   if (status === 401 || status === 403) return 'السيرفر مش قادر يدخل على جوجل دلوقتي.';
+  if (status === 504) return 'الموديل خد وقت أطول من المسموح — جرّب تاني، هيشتغل.';
   if (status >= 500) return 'سيرفر التحليل مش متاح دلوقتي. جرّب بعد شوية.';
   return aiErrorText(status);
 }
@@ -417,7 +419,7 @@ async function aiAnalyzeProxy(data) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-App-Key': AI_APP_KEY },
       body: JSON.stringify({ image: data })
-    }, 50000);
+    }, 95000);
   } catch (netErr) {
     const e = new Error('الطلب مش وصل للسيرفر. اتأكد من النت وجرّب تاني.');
     e.status = 0;
