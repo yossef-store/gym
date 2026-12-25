@@ -635,7 +635,8 @@ const defaultState = () => ({
   body: [],
   shots: [],
   ai: { key: '', model: '', mode: '', consent: false },
-  ui: { tab: 'home', foodCat: 'الكل', query: '' }
+  ui: { tab: 'home', foodCat: 'الكل', query: '', entered: false },
+  site: null
 });
 
 let S = load();
@@ -882,8 +883,17 @@ function render() {
   const view = el('view');
   const tab = S.ui.tab;
   if (!session()) {
-    // بوابة إجبارية: مفيش تصفح من غير حساب
+    // بوابة إجبارية: صفحة تعريف الأول، وبعدها الحساب
     document.body.classList.add('locked');
+    if (!(S.ui && S.ui.entered)) {
+      document.body.classList.add('landing');
+      const tb0 = el('tabbar'); if (tb0) tb0.hidden = true;
+      const pa0 = el('btnAnatomy'); if (pa0) pa0.style.display = 'none';
+      const pb0 = el('btnProfile'); if (pb0) pb0.style.display = 'none';
+      view.innerHTML = viewLanding();
+      return;
+    }
+    document.body.classList.remove('landing');
     const tb = el('tabbar'); if (tb) tb.hidden = true;
     const pa = el('btnAnatomy'); if (pa) pa.style.display = 'none';
     const pb = el('btnProfile'); if (pb) pb.style.display = 'none';
@@ -897,7 +907,8 @@ function render() {
   const pa2 = el('btnAnatomy'); if (pa2) pa2.style.display = '';
   const pb2 = el('btnProfile'); if (pb2) pb2.style.display = '';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
-  if (tab === 'home') view.innerHTML = viewHome();
+  if (tab === 'dash') view.innerHTML = viewDashboard();
+  else if (tab === 'home') view.innerHTML = viewHome();
   else if (tab === 'workout') view.innerHTML = viewWorkout();
   else if (tab === 'food') view.innerHTML = viewFood();
   else view.innerHTML = viewHistory();
@@ -1681,6 +1692,98 @@ function drawBuilder() {
   );
 }
 
+/* ------------------------- صفحة التعريف ------------------------- */
+function siteInfo() {
+  return Object.assign({ price: '', currency: 'ج.م', priceNote: '', videoId: '' }, S.site || {});
+}
+async function loadSite() {
+  try {
+    const res = await apiCall('/api/site', { method: 'GET' });
+    if (res && res.site) { S.site = res.site; save(); render(); }
+  } catch (e) { /* نكمل بالافتراضي */ }
+}
+function viewLanding() {
+  const si = siteInfo();
+  const priceLine = si.price
+    ? '<div class="land-price"><b>' + esc(si.price) + '</b><span>' + esc(si.currency) + ' / شهر</span></div>'
+    : '<div class="land-price tbd"><b>السعر لسه بيتحدد</b><span>اشترك دلوقتي وهنبعتلك السعر أول ما يتحدد</span></div>';
+  const hero = si.videoId
+    ? '<div class="land-hero-video"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(si.videoId) + '?rel=0&playsinline=1" title="شرح التطبيق" allowfullscreen></iframe></div>'
+    : '<div class="land-hero-video placeholder"><span class="ph-play">▶</span><span class="ph-txt">فيديو الشرح هيتحط هنا</span></div>';
+  const feats = [
+    ['🏋️', 'برنامج تمرين كامل', 'Upper/Lower وArnold وPPL، كل تمرين بصورته وفيديو شرحه ومجموعاته للفشل.'],
+    ['📈', 'تسجيل كل مجموعة', 'الوزن والعدّات، وتشوف تقدمك من أسبوع لأسبوع قدامك.'],
+    ['📷', 'تحليل صورة الأكل', 'صوّر أكلك والتطبيق يقرا السعرات والبروتين، أو ابنِ وجبتك بنفسك من أكل مصري.'],
+    ['🥗', 'خطة أكل على هدفك', 'خطة يومية بأكل مصري على سعراتك وبروتينك، بضغطة.'],
+    ['📸', 'صور وسجل التقدم', 'وزنك وصورك قبل/بعد، وسجل بكل يوم تمرين.'],
+    ['🔔', 'تذكير التمرين', 'اختار الأيام والوقت، وتحطه في تقويم تليفونك كمان.'],
+    ['🫀', 'مجسم العضلات', 'تشريح تفاعلي لكل عضلة وتمارينها — للمشتركين.']
+  ].map((f) => '<div class="land-feat"><span class="lf-ic">' + f[0] + '</span><b>' + f[1] + '</b><p>' + f[2] + '</p></div>').join('');
+  return '<div class="land">' +
+    '<div class="land-hero">' +
+      '<div class="land-logo">🏋️</div>' +
+      '<h1>تمرين</h1>' +
+      '<p class="land-tag">برنامجك وأكلك ووزنك في مكان واحد — من غير ما تدفع دلوقتي.</p>' +
+      hero +
+      '<div class="land-cta">' +
+        '<button class="btn primary block" data-action="land-enter">ابدأ مجاناً</button>' +
+        '<button class="btn ghost block" data-action="land-signin">عندي حساب — دخول</button>' +
+      '</div>' +
+      priceLine +
+    '</div>' +
+    '<div class="land-feats">' + feats + '</div>' +
+    '<div class="land-foot"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
+  '</div>';
+}
+
+/* ------------------------- لوحة التحكم (للمالك فقط) ------------------------- */
+async function openDashboard() {
+  S.ui.tab = 'dash';
+  render();
+  try {
+    const st = await apiCall('/api/admin/stats', { method: 'GET' });
+    S.dash = st;
+    save(); render();
+  } catch (e) {
+    S.dash = { error: true };
+    render();
+  }
+}
+function viewDashboard() {
+  const st = S.dash;
+  if (!st) return '<section class="section"><div class="card"><p class="note">بنجيب الأرقام…</p></div></section>';
+  if (st.error) return '<section class="section"><div class="card"><p class="note">مش عارف أجيب الأرقام دلوقتي. جرّب تاني.</p></div></section>';
+  const money = st.collected ? num(st.collected) : '0';
+  const priceVal = st.price || '';
+  const recent = (st.recent || []).map((r) =>
+    '<div class="dash-row"><b>' + esc(r.name) + '</b><span>' + esc(r.u) + '</span><i class="' + (r.tier === 'premium' ? 'on' : '') + '">' + (r.tier === 'premium' ? 'مشترك' : 'مجاني') + '</i></div>').join('');
+  return '<section class="section">' +
+    '<div class="section-head"><h2>لوحة التحكم</h2><button class="link" data-action="dash-refresh">تحديث</button></div>' +
+    '<div class="dash-grid">' +
+      '<div class="dash-card"><b>' + num(st.users) + '</b><span>مستخدم مسجّل</span></div>' +
+      '<div class="dash-card"><b>' + num(st.premium) + '</b><span>مشترك نشط</span></div>' +
+      '<div class="dash-card"><b>' + num(st.pending) + '</b><span>طلب مستني</span></div>' +
+      '<div class="dash-card"><b>' + money + '</b><span>' + esc(st.currency || 'ج.م') + ' محصّلة</span></div>' +
+    '</div>' +
+    '<div class="card" style="margin-top:12px">' +
+      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">السعر الشهري</h2></div>' +
+      '<p class="sub">' + (priceVal ? 'السعر الحالي: ' + esc(priceVal) + ' ' + esc(st.currency || 'ج.م') : 'لسه متحددش — بيظهر على صفحة التعريف كـ«بيتحدد».') + '</p>' +
+      '<div class="field"><label>السعر (سيبه فاضي لو لسه مش محدد)</label><input id="dashPrice" type="number" inputmode="decimal" dir="ltr" value="' + esc(priceVal) + '" placeholder="مثال: 99"></div>' +
+      '<button class="btn primary block" data-action="dash-save-price">احفظ السعر</button>' +
+    '</div>' +
+    '<div class="card" style="margin-top:12px">' +
+      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">طلبات الاشتراك</h2><button class="link" data-action="open-requests">عرض الكل</button></div>' +
+      '<p class="sub">' + (st.pending ? st.pending + ' طلب مستني موافقتك' : 'مفيش طلبات مستنية') + '</p>' +
+    '</div>' +
+    '<div class="card" style="margin-top:12px">' +
+      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">آخر المسجلين</h2></div>' +
+      (recent || '<p class="sub">لسه مفيش حد.</p>') +
+    '</div>' +
+    '<div style="height:12px"></div>' +
+    '<button class="btn ghost block" data-action="dash-close">رجع للتطبيق</button>' +
+  '</section>';
+}
+
 function viewHistory() {
   const tg = targets(S.profile);
   const st = weekStats();
@@ -1909,6 +2012,7 @@ function openAccountSheet() {
         ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
         : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح وتحليل الأكل بالـAI' })) +
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
+      ((session() || {}).owner ? acctRow({ action: 'open-dashboard', title: 'لوحة التحكم', sub: 'المستخدمين والاشتراكات والفلوس' }) : '') +
       ((session() || {}).owner ? acctRow({ action: 'open-requests', title: 'طلبات الاشتراك', sub: 'موافقة على طلبات الدفع' }) : '') +
       acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مقفول') }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
@@ -2187,6 +2291,19 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a === 'rem-ics') { downloadIcs(); return; }
+  if (a === 'land-enter') { S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
+  if (a === 'land-signin') { S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
+  if (a === 'open-dashboard') { openDashboard(); return; }
+  if (a === 'dash-refresh') { S.dash = null; openDashboard(); return; }
+  if (a === 'dash-close') { S.ui.tab = 'home'; render(); return; }
+  if (a === 'dash-save-price') {
+    const v = (el('dashPrice') ? el('dashPrice').value.trim() : '');
+    apiCall('/api/site', { method: 'POST', body: JSON.stringify({ price: v }) }).then((res) => {
+      S.site = res.site; S.dash = null; toast('السعر اتحفظ');
+      openDashboard();
+    }).catch(() => toast('مش عارف أحفظ السعر دلوقتي'));
+    return;
+  }
   if (a === 'open-builder') { openBuilder(); return; }
   if (a === 'build-cat') { buildCat = t.dataset.cat; drawBuilder(); return; }
   if (a === 'b-add') {
@@ -2355,6 +2472,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 render();
 bootSession();
 checkAiServer();
+loadSite();
 setInterval(checkReminder, 30000);
 /* جاي من صفحة مقفولة؟ (#premium) نفتح فورم البريميم على طول */
 if (location.hash === '#premium') {

@@ -569,3 +569,39 @@ body.locked .top-actions{display:none!important}
 .b-add{font-family:inherit;font-size:12px;font-weight:700;padding:7px 14px;border-radius:10px;border:1px solid rgba(200,247,81,.3);background:rgba(200,247,81,.08);color:#c8f751;cursor:pointer}
 .b-list{max-height:44vh;overflow-y:auto}
 .b-picked{border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06);padding:6px 0;margin-top:8px}
+
+/* صفحة التعريف */
+body.landing .topbar{display:none}
+.land{padding:22px 0 30px}
+.land-hero{text-align:center;padding:8px 6px 18px}
+.land-logo{width:74px;height:74px;border-radius:24px;display:grid;place-items:center;font-size:34px;margin:0 auto 14px;background:rgba(200,247,81,.12);border:1px solid rgba(200,247,81,.24)}
+.land-hero h1{font-size:30px;font-weight:800;margin:0 0 8px;letter-spacing:-.5px}
+.land-tag{font-size:14px;color:#a9b6c5;line-height:1.8;max-width:320px;margin:0 auto 18px}
+.land-hero-video{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:#0d131a;aspect-ratio:16/9;margin-bottom:18px}
+.land-hero-video iframe{width:100%;height:100%;border:0;display:block}
+.land-hero-video.placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(160deg,#16202b,#0d131a)}
+.land-hero-video .ph-play{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:rgba(200,247,81,.14);color:#c8f751;font-size:20px;border:1px solid rgba(200,247,81,.3)}
+.land-hero-video .ph-txt{font-size:12px;color:#7d8b9c}
+.land-cta{display:flex;flex-direction:column;gap:10px;max-width:340px;margin:0 auto}
+.land-price{margin-top:16px;display:flex;flex-direction:column;gap:2px}
+.land-price b{font-size:20px;color:#c8f751;font-weight:800}
+.land-price span{font-size:11.5px;color:#8b9aab}
+.land-price.tbd b{font-size:14px;color:#eef3f8}
+.land-feats{display:grid;grid-template-columns:1fr;gap:10px;margin-top:22px}
+.land-feat{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:14px}
+.land-feat .lf-ic{font-size:20px;display:block;margin-bottom:6px}
+.land-feat b{font-size:13.5px;display:block;margin-bottom:4px}
+.land-feat p{font-size:12px;color:#8b9aab;line-height:1.75;margin:0}
+.land-foot{margin-top:22px;text-align:center}
+.land-foot p{font-size:11.5px;color:#6b7787}
+
+/* لوحة التحكم */
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dash-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:4px}
+.dash-card b{font-size:22px;font-weight:800;color:#c8f751}
+.dash-card span{font-size:11px;color:#8b9aab}
+.dash-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12.5px}
+.dash-row b{flex:0 0 auto}
+.dash-row span{flex:1;color:#7d8b9c;direction:ltr;text-align:right;font-size:11px}
+.dash-row i{font-style:normal;font-size:10.5px;padding:2px 8px;border-radius:8px;background:rgba(255,255,255,.06);color:#8b9aab}
+.dash-row i.on{background:rgba(200,247,81,.14);color:#c8f751}
