@@ -1086,6 +1086,97 @@ function viewWorkout() {
   '</section>';
 }
 
+/* ------------------------- خطة الأكل حسب الهدف ------------------------- */
+const MEAL_PLAN = [
+  { name: 'الفطار', share: 0.25, cats: ['ألبان', 'نشويات', 'فاكهة'] },
+  { name: 'الغدا', share: 0.35, cats: ['بروتين', 'نشويات', 'مصري'] },
+  { name: 'العشا', share: 0.28, cats: ['بروتين', 'ألبان', 'فاكهة'] },
+  { name: 'سناك', share: 0.12, cats: ['إضافات', 'فاكهة'] }
+];
+function foodById(id) { return FOODS.find((f) => f.id === id) || null; }
+function planPick(cat, seed, used) {
+  const list = FOODS.filter((f) => f.cat === cat && used.indexOf(f.id) === -1);
+  if (!list.length) return null;
+  return list[Math.abs(seed) % list.length];
+}
+function buildPlan(seed) {
+  const tg = targets(S.profile);
+  if (!tg) return null;
+  const used = [];
+  let sd = seed || 1;
+  const meals = MEAL_PLAN.map((m, mi) => {
+    const items = [];
+    let kcal = 0;
+    m.cats.forEach((cat, ci) => {
+      const f = planPick(cat, sd + mi * 5 + ci * 3, used);
+      if (!f) return;
+      used.push(f.id);
+      items.push({ id: f.id, qty: 1 });
+      kcal += f.kcal;
+    });
+    const want = tg.kcal * m.share;
+    if (items.length) {
+      const f0 = foodById(items[0].id);
+      const gap = want - kcal;
+      if (f0 && gap > 40) {
+        const extra = Math.min(2.5, Math.round((gap / f0.kcal) * 2) / 2);
+        items[0].qty = Math.max(0.5, Math.round((1 + extra) * 2) / 2);
+      }
+    }
+    return { name: m.name, items: items };
+  });
+  return { d: todayKey(), seed: sd, meals: meals };
+}
+function planOf() {
+  if (!S.plan || S.plan.d !== todayKey()) S.plan = buildPlan(Math.floor(Math.random() * 900) + 100);
+  return S.plan;
+}
+function planTotals(plan) {
+  const t = { kcal: 0, pro: 0, carb: 0, fat: 0 };
+  (plan ? plan.meals : []).forEach((m) => m.items.forEach((it) => {
+    const f = foodById(it.id);
+    if (!f) return;
+    t.kcal += f.kcal * it.qty; t.pro += f.pro * it.qty; t.carb += f.carb * it.qty; t.fat += f.fat * it.qty;
+  }));
+  return t;
+}
+function mealPlanSection() {
+  const tg = targets(S.profile);
+  if (!tg) {
+    return '<section class="section"><div class="card photo-empty"><b>خطة الأكل</b><span>كمّل بياناتك (الوزن والطول والهدف) عشان نعمللك خطة أكل مناسبة.</span>' +
+      '<div style="height:10px"></div><button class="btn sm" data-action="edit-profile">كمّل بياناتك</button></div></section>';
+  }
+  const plan = planOf();
+  const tot = planTotals(plan);
+  const diff = Math.round(tot.kcal - tg.kcal);
+  const rows = plan.meals.map((m, mi) => {
+    const lines = m.items.map((it) => {
+      const f = foodById(it.id);
+      if (!f) return '';
+      return '<div class="mp-item"><span>' + esc(f.n) + ' · ' + esc(f.p) + (it.qty !== 1 ? ' × ' + it.qty : '') + '</span>' +
+        '<b>' + num(f.kcal * it.qty) + '</b></div>';
+    }).join('');
+    const mk = m.items.reduce((a, it) => { const f = foodById(it.id); return a + (f ? f.kcal * it.qty : 0); }, 0);
+    const mp = m.items.reduce((a, it) => { const f = foodById(it.id); return a + (f ? f.pro * it.qty : 0); }, 0);
+    return '<div class="mp-meal">' +
+      '<div class="mp-head"><b>' + esc(m.name) + '</b><span>' + num(mk) + ' سعرة · ' + num(mp) + ' جم بروتين</span>' +
+        '<button class="link" data-action="plan-add-meal" data-i="' + mi + '">أضف</button></div>' +
+      lines +
+    '</div>';
+  }).join('');
+  return '<section class="section">' +
+    '<div class="section-head"><h2>خطة أكل النهاردة</h2>' +
+      '<button class="link" data-action="plan-new">خطة تانية</button></div>' +
+    '<div class="card">' +
+      '<div class="mp-sum"><b>' + num(tot.kcal) + '</b><span>من ' + num(tg.kcal) + ' سعرة</span>' +
+        '<span class="delta ' + (Math.abs(diff) <= 150 ? 'up' : 'same') + '">' + (diff > 0 ? '+' : '') + diff + '</span></div>' +
+      '<div class="mp-macros">بروتين ' + num(tot.pro) + ' / ' + num(tg.pro) + ' جم · كارب ' + num(tot.carb) + ' جم · دهون ' + num(tot.fat) + ' جم</div>' +
+      rows +
+      '<button class="btn ghost block" data-action="plan-add-all" style="margin-top:12px">أضف الخطة كلها لسجل النهاردة</button>' +
+    '</div>' +
+  '</section>';
+}
+
 function viewFood() {
   const tg = targets(S.profile);
   const t = dayTotals(todayKey());
@@ -1096,7 +1187,7 @@ function viewFood() {
   const q = (S.ui.query || '').trim();
   const list = FOODS.filter((f) => (S.ui.foodCat === 'الكل' || f.cat === S.ui.foodCat) && (!q || f.n.includes(q) || f.cat.includes(q))).slice(0, 40);
 
-  return '<section class="section">' +
+  return mealPlanSection() + '<section class="section">' +
     '<div class="card" style="padding:14px">' +
       '<div class="macro-line" style="margin-bottom:8px"><span>سعرات النهاردة</span><b>' + num(t.kcal) + ' / ' + num(tg ? tg.kcal : 0) + '</b></div>' +
       '<div class="bar a"><i style="width:' + (tg && tg.kcal ? Math.min(100, Math.round((t.kcal / tg.kcal) * 100)) : 0) + '%"></i></div>' +
@@ -1721,6 +1812,33 @@ document.addEventListener('click', (e) => {
     save(); closeSheet(); render();
     startRest(75, p.name);
     toast(p.kg ? ('اتسجلت ' + p.kg + ' كجم × ' + p.reps) : 'المجموعة اتسجلت');
+    return;
+  }
+  if (a === 'plan-new') {
+    S.plan = buildPlan((S.plan && S.plan.seed ? S.plan.seed : 100) + 7);
+    save(); render(); toast('خطة جديدة جاهزة');
+    return;
+  }
+  if (a === 'plan-add-meal' || a === 'plan-add-all') {
+    const plan = planOf();
+    const list = S.logs[todayKey()] || (S.logs[todayKey()] = []);
+    const meals = a === 'plan-add-all' ? plan.meals : [plan.meals[+t.dataset.i]];
+    let added = 0;
+    (meals || []).forEach((m) => {
+      if (!m) return;
+      m.items.forEach((it) => {
+        const f = foodById(it.id);
+        if (!f) return;
+        list.push({
+          uid: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          fid: f.id, name: f.n, portion: f.p, qty: it.qty,
+          kcal: f.kcal, pro: f.pro, carb: f.carb, fat: f.fat
+        });
+        added++;
+      });
+    });
+    save(); render();
+    toast(added + ' عنصر اتضاف لسجل النهاردة');
     return;
   }
   if (a === 'open-weight') { openWeightSheet(); return; }
