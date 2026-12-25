@@ -1194,11 +1194,24 @@ function openShotSheet() {
   );
 }
 
+let shotKind = 'أمامي';
 function pickShotFile(kind) {
-  const inp = document.createElement('input');
-  inp.type = 'file';
-  inp.accept = 'image/*';
-  inp.onchange = () => { if (inp.files && inp.files[0]) saveShot(inp.files[0], kind); };
+  shotKind = kind || 'أمامي';
+  let inp = el('shotInput');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.id = 'shotInput';
+    inp.setAttribute('aria-hidden', 'true');
+    inp.style.display = 'none';
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      inp.value = '';
+      if (f) saveShot(f, shotKind);
+    });
+    document.body.appendChild(inp);
+  }
   inp.click();
 }
 async function saveShot(file, kind) {
