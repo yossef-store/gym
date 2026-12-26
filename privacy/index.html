@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سياسة الخصوصية — تمرين</title>
+<meta name="theme-color" content="#0a0e13">
+<meta name="robots" content="index,follow">
+<link rel="icon" href="../icon-192.png" sizes="192x192">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e13; --card:#121a23; --line:rgba(255,255,255,.08);
+    --txt:#eef3f8; --muted:#8b9aab; --acc:#c8f751; --fat:#ff8f6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(200,247,81,.09), transparent 60%),
+      radial-gradient(700px 420px at 5% 0%, rgba(99,201,255,.06), transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:"Cairo","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    font-size:15px; line-height:1.85;
+    min-height:100vh;
+  }
+  .wrap{max-width:720px;margin:0 auto;padding:22px 18px 60px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:800}
+  .brand span.dot{width:9px;height:9px;border-radius:50%;background:var(--acc);display:inline-block}
+  .back{
+    display:inline-flex;align-items:center;gap:6px;text-decoration:none;
+    color:var(--acc);font-weight:700;font-size:13.5px;
+    border:1px solid var(--line);border-radius:12px;padding:7px 12px;background:rgba(255,255,255,.03)
+  }
+  h1{font-size:24px;font-weight:800;margin:6px 0 6px}
+  .updated{color:var(--muted);font-size:12.5px;margin-bottom:22px}
+  h2{font-size:16.5px;font-weight:800;margin:26px 0 8px;color:var(--txt)}
+  p{margin:0 0 10px}
+  ul{margin:0 0 12px;padding-inline-start:20px}
+  li{margin-bottom:6px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 16px 6px}
+  .hi{background:rgba(200,247,81,.09);border:1px solid rgba(200,247,81,.28);border-radius:16px;padding:14px 16px;margin:18px 0}
+  .hi b{color:var(--acc)}
+  .warn{background:rgba(255,143,107,.09);border:1px solid rgba(255,143,107,.28);border-radius:16px;padding:14px 16px;margin:14px 0}
+  a{color:var(--acc)}
+  footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><span class="dot"></span> تمرين</div>
+    <a class="back" href="../">رجوع للتطبيق ←</a>
+  </div>
+
+  <h1>سياسة الخصوصية</h1>
+  <p class="updated">آخر تحديث: ٢٦ ديسمبر ٢٠٢٦</p>
+
+  <p>كتبنا الصفحة دي بلغة بسيطة عشان تعرف بالظبط إيه اللي بناخده منك، وفين بيتخزن، ومين يقدر يشوفه. من غير لف ودوران.</p>
+
+  <h2>١. إيه اللي بنجمعه</h2>
+  <div class="card">
+    <ul>
+      <li><b>بيانات حسابك:</b> الاسم اللي تكتبه، اسم المستخدم، والباسورد. الباسورد متخزن مشفّر (PBKDF2) — يعني محدش يقدر يقراه، ولا إحنا.</li>
+      <li><b>بياناتك الشخصية:</b> الوزن، الطول، السن، هدفك (تضخيم / تنشيف / ثبات)، ومستوى نشاطك.</li>
+      <li><b>بيانات التمرين:</b> البرنامج اللي اخترته، والتمارين والمجموعات والأوزان اللي سجلتها.</li>
+      <li><b>بيانات الأكل:</b> الوجبات والسعرات والبروتين اللي بتسجلها.</li>
+      <li><b>صور:</b> صور الأكل اللي بتصورها وصور التقدم — دي بتتخزن على تليفونك (التفاصيل تحت).</li>
+      <li><b>عدّادات تقنية:</b> عدد طلبات تحليل الصور في اليوم لكل جهاز، عشان نحمي الخدمة المجانية من الاستهلاك الزيادة. مش مرتبطة باسمك.</li>
+    </ul>
+  </div>
+
+  <div class="warn">
+    <b>الوزن والطول والسن وصور التقدم بيانات صحية.</b> بنجمعها بموافقتك عشان نحسب سعراتك ونعرضلك تقدمك، ومبنستخدمهاش لأي غرض تاني ومبنبيعهاش لحد.
+  </div>
+
+  <h2>٢. فين بياناتك بتتخزن</h2>
+  <p>بيانات حسابك (الاسم، الوزن، التمارين، الأكل) بتتخزن على سيرفر (مستضاف على Cloudflare) عشان تلاقيها لو دخلت من تليفون تاني أو مسحت الكاش.</p>
+  <div class="hi">
+    <b>مهم تعرفه:</b> صاحب التطبيق يقدر يشوف البيانات دي من لوحة تحكم المالك — يعني بياناتك على السيرفر مش سرية عنه. لو مش مرتاح لكده، استخدم التطبيق من غير حساب، أو امسح حسابك في أي وقت.
+  </div>
+
+  <h2>٣. الصور</h2>
+  <p>صور الأكل وصور التقدم بتتخزن على تليفونك نفسه (في تخزين المتصفح)، ومش بتترفع على السيرفر.</p>
+  <p>استثناء واحد: لو المتصفح رفض يخزّن الصورة على الجهاز، بنحفظ نسخة مصغّرة جدًا منها مع بيانات حسابك على السيرفر عشان متضيعش. وفي الحالة دي بتنطبق عليها نفس القاعدة: صاحب التطبيق يقدر يشوفها.</p>
+
+  <h2>٤. تحليل الأكل بالصورة</h2>
+  <p>لو استخدمت ميزة تحليل صورة الأكل، الصورة بتتبعت لسيرفرنا بعدين لموديلات جوجل المجانية (Gemini) عشان تتحلل وترجعلك السعرات. بنبعت الصورة للتحليل بس، ومش بنحفظها عندنا.</p>
+  <p>على الخطة المجانية، جوجل ممكن تستخدم الصور دي لتحسين منتجاتها — ده شرط الخطة المجانية نفسها. لو مش موافق، متستخدمش الميزة دي. أول مرة بتوافق بنفسك من جوه التطبيق قبل ما أي صورة تتبعت.</p>
+
+  <h2>٥. مين يقدر يشوف بياناتك</h2>
+  <ul>
+    <li>صاحب التطبيق (من لوحة التحكم).</li>
+    <li>مزوّدو الخدمة اللي بيشغلّوا التطبيق: Cloudflare (استضافة السيرفر) وجوجل (تحليل صور الأكل بس).</li>
+    <li>مفيش حد تاني. مبنبيعش بياناتك، ومفيش إعلانات، ومفيش مشاركة مع أي شركة أو شخص.</li>
+  </ul>
+
+  <h2>٦. مدة الحفظ</h2>
+  <p>بياناتك بتفضل محفوظة طول ما حسابك موجود. أول ما تمسح حسابك بتتمسح فورًا.</p>
+
+  <h2>٧. حقك في المسح</h2>
+  <div class="hi">
+    من جوه التطبيق: أيقونة الحساب (فوق على اليمين) → <b>«امسح حسابي وبياناتي»</b>. ده بيمسح حسابك وكل بياناتك من السيرفر نهائيًا، وكمان صورك من تليفونك. مفيش رجوع بعد كده.
+  </div>
+
+  <h2>٨. الأطفال</h2>
+  <p>التطبيق مش مخصص لأقل من ١٦ سنة، ومبنجمعش بيانات عن قصد من حد أصغر من كده.</p>
+
+  <h2>٩. لو غيّرنا حاجة</h2>
+  <p>لو السياسة اتغيرت، بنحدّث التاريخ اللي فوق. التغييرات المهمة هنقولها في التطبيق نفسه.</p>
+
+  <h2>١٠. التواصل</h2>
+  <p>لأي سؤال عن بياناتك أو لو عايز تمسحها وإنت مش قادر تدخل على حسابك، كلّم صاحب التطبيق على نفس الرقم اللي وصلك منه التطبيق.</p>
+
+  <footer>
+    <a class="back" href="../">رجوع للتطبيق ←</a>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,7 +1,7 @@
 /* تمرين — service worker
    التطبيق بيتخزن على التلفون أول مرة، وبعدها يفتح من غير نت.
    الترتيب: نجرب النت الأول (عشان أي تحديث يوصلك على طول)، ولو مفيش نت نفتح من الكاش. */
-const CACHE = 'tamreen-v33';
+const CACHE = 'tamreen-v34';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './data.js',
   './app.js',
   './manifest.webmanifest',
+  './privacy/',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'

@@ -2117,6 +2117,7 @@ function viewAuth() {
     '<div class="field"><label>اسم المستخدم</label><input id="aUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username"></div>' +
     '<div class="field"><label>الباسورد</label><input id="aPass" type="password" dir="ltr" autocomplete="' + (su ? 'new-password' : 'current-password') + '" placeholder="••••••"></div>' +
     '<p class="note" id="aErr" style="color:var(--fat);display:none"></p>' +
+    (su ? '<p class="note legal-line">بإنشاء الحساب أنت موافق على <a href="./privacy/" target="_blank" rel="noopener">سياسة الخصوصية</a> — وزنك وأكلك وتمارينك بيتحفظوا على السيرفر عشان تلاقيهم على أي تليفون.</p>' : '') +
     '<button class="btn primary block" data-action="auth-submit">' + (su ? 'اعمل الحساب' : 'دخول') + '</button>' +
     '<p class="note" style="margin-top:12px;text-align:center">حسابك بيحفظ البرنامج والتمارين والأكل — على أي تليفون.</p>' +
   '</section>';
@@ -2137,6 +2138,7 @@ async function authSubmit() {
   if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
   try {
     const signup = authMode === 'signup';
+    if (signup) S.legal = { v: 1, at: Date.now() };   // سجل الموافقة على سياسة الخصوصية
     const payload = signup ? { u: u, p: pw, name: nm, data: syncPayload() } : { u: u, p: pw };
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
     setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, since: Date.now() });
@@ -2181,8 +2183,11 @@ function openAccountSheet() {
       acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مقفول') }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
+      acctRow({ action: 'open-privacy', title: 'سياسة الخصوصية', sub: 'بياناتك بتتخزن فين ومين بيشوفها' }) +
     '</div>' +
     '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block danger" data-action="ask-delete">امسح حسابي وبياناتي</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
   );
@@ -2215,6 +2220,38 @@ function openPremiumRequired(feature) {
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">مش دلوقتي</button>'
   );
+}
+
+function openDeleteSheet() {
+  openSheet(
+    '<h3>مسح الحساب نهائيًا؟</h3>' +
+    '<p class="sub">هيتشال حسابك وكل اللي فيه — برنامجك وأوزانك وأكلك — من السيرفر، وكمان صورك من التليفون. مش هينفع نرجّعها تاني.</p>' +
+    '<button class="btn primary block danger" data-action="do-delete">أيوه، امسح كل حاجة</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">لا، خليني</button>'
+  );
+}
+async function deleteAccount() {
+  const btn = document.querySelector('[data-action="do-delete"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'بنمسح…'; }
+  const s = session();
+  if (s && s.token) {
+    try {
+      await apiCall('/api/delete', { method: 'POST', body: '{}' });
+    } catch (e) {
+      if (btn) { btn.disabled = false; btn.textContent = 'أيوه، امسح كل حاجة'; }
+      toast(e.code === 'auth' ? 'الجلسة خلصت — ادخل تاني وامسح' : 'مش عارف أوصل للسيرفر — جرّب تاني');
+      return;
+    }
+  }
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  try { indexedDB.deleteDatabase('tamreen-photos'); } catch (e) {}
+  setSession(null);
+  S = defaultState();
+  closeSheet();
+  render();
+  toast('اتمسح. حسابك وبياناتك راحوا خلاص.');
 }
 
 let pendingSet = null;
@@ -2309,6 +2346,9 @@ document.addEventListener('click', (e) => {
     });
     return;
   }
+  if (a === 'open-privacy') { location.href = './privacy/'; return; }
+  if (a === 'ask-delete') { openDeleteSheet(); return; }
+  if (a === 'do-delete') { deleteAccount(); return; }
   if (a === 'logout') {
     apiCall('/api/signout', { method: 'POST', body: '{}' }).catch(() => {});
     setSession(null); S.ui.seen = true; S.ui.tab = 'home'; S.dash = null; closeSheet(); render();

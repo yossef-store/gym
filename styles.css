@@ -320,6 +320,10 @@ ul{margin:0;padding:0;list-style:none}
 
 /* ---------- misc ---------- */
 .note{font-size:11.5px;color:var(--muted);line-height:1.7}
+.legal-line{font-size:11.5px;color:var(--muted);line-height:1.75;margin:-2px 0 12px;text-align:center}
+.legal-line a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.btn.danger{background:rgba(255,143,107,.12);color:var(--fat);border-color:rgba(255,143,107,.34)}
+.btn.danger:active{background:rgba(255,143,107,.18)}
 .soon{
   display:flex;align-items:center;gap:12px;padding:14px;border-radius:var(--radius-sm);
   border:1px dashed var(--line-2);background:rgba(255,255,255,.02);
