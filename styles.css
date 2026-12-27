@@ -780,3 +780,5 @@ input,textarea{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,25
 /* ---- tap targets: keep the look, widen the hit area ---- */
 .link{padding:11px 4px;margin:-11px -4px}
 .btn.sm{min-height:38px;padding:9px 13px}
+/* شريط الراحة ما يغطّيش آخر محتوى */
+body:has(#restBar) .view{padding-bottom:calc(164px + env(safe-area-inset-bottom))}

@@ -1426,7 +1426,7 @@ function weightCard() {
       '<div class="w-top"><b>' + (lw ? lw.kg : '—') + '</b><span>كجم</span>' +
         (l.length > 1 ? '<span class="delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'same') + '">' + (diff > 0 ? '+' : '') + diff + ' كجم</span>' : '') +
       '</div>' +
-      (vals.length ? '<div class="w-bars">' + bars + '</div><p class="note">آخر ' + vals.length + ' تسجيل</p>' : '<p class="note">لسه مفيش تسجيلات — دوس «سجّل وزن».</p>') +
+      (vals.length >= 2 ? '<div class="w-bars">' + bars + '</div><p class="note">آخر ' + vals.length + ' تسجيل</p>' : '<p class="note">' + (vals.length ? 'آخر تسجيل: ' + lw.kg + ' كجم' : 'لسه مفيش تسجيلات — دوس «سجّل وزن».') + '</p>') +
     '</div>' +
   '</section>';
 }
