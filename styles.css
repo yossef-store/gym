@@ -763,3 +763,11 @@ input,textarea{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,25
 .tab.is-active svg{filter:drop-shadow(0 0 10px rgba(127,216,255,.45))}
 .rest-bar{border-color:rgba(127,216,255,.30)!important;background:linear-gradient(160deg,#0e1f36,#0a1526)!important}
 @media (max-width:430px){.greet strong{font-size:17px;white-space:nowrap}}
+
+/* ===== تكميل سمة d1: صفحة الهبوط ===== */
+.land-logo{background:rgba(127,216,255,.13)!important;border-color:rgba(127,216,255,.28)!important}
+.land-hero-video.placeholder{background:linear-gradient(160deg,#0e1f36,#081324)!important;border-color:rgba(127,216,255,.18)!important}
+.land-hero-video .ph-play{background:rgba(127,216,255,.16)!important;color:#a8e8ff!important;border-color:rgba(127,216,255,.34)!important}
+.land-price b{color:#a8e8ff!important}
+.land-price span,.land-tag,.land-feat p,.land-foot p{color:#a9c2d4!important}
+.land-feat{background:rgba(255,255,255,.05)!important;border-color:rgba(255,255,255,.10)!important}
