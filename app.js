@@ -864,6 +864,13 @@ const el = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = (n) => Math.round(n).toLocaleString('en-US');
 
+/* فتح صفحة تانية في تاب جديد — عشان الجلسة متضيعش لما ترجع للتطبيق */
+function openInTab(url) {
+  let w = null;
+  try { w = window.open(url, '_blank', 'noopener'); } catch (e) { w = null; }
+  if (!w) location.href = url;
+}
+
 let toastTimer = null;
 function toast(msg) {
   const t = el('toast');
@@ -2215,7 +2222,7 @@ function openPremiumRequired(feature) {
   openSheet(
     '<div class="lock-big">' + LOCK_SVG + '</div>' +
     '<h3 style="text-align:center">محتاج حساب بريميم</h3>' +
-    '<p class="sub" style="text-align:center">' + (feature ? esc(feature) + ' متاح مع بريميم.' : 'المحتوى ده متاح مع بريميم.') + ' سجل دخول بحسابك وافتحه على طول.</p>' +
+    '<p class="sub" style="text-align:center">' + (feature ? esc(feature) + ' متاح مع بريميم.' : 'المحتوى ده متاح مع بريميم.') + ' سجّل بحساب بريميم وافتحه على طول.</p>' +
     '<button class="btn primary block" data-action="open-premium-form">سجل بحساب بريميم</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">مش دلوقتي</button>'
@@ -2330,7 +2337,7 @@ document.addEventListener('click', (e) => {
   if (a === 'open-ai') { if (!isPremium()) { openPremiumRequired('تحليل الأكل بالـAI'); return; } openAiSheet(); return; }
   if (a === 'open-account') { openAccountSheet(); return; }
   if (a === 'open-premium-form') { openPremiumForm(); return; }
-  if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } location.href = './gym-muscles/#prem=' + encodeURIComponent((session() || {}).tier || 'free') + '&n=' + encodeURIComponent(accountName()); return; }
+  if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } openInTab('./gym-muscles/#prem=' + encodeURIComponent((session() || {}).tier || 'free') + '&n=' + encodeURIComponent(accountName())); return; }
   if (a === 'auth-mode') { authMode = t.dataset.mode; render(); return; }
   if (a === 'auth-submit') { authSubmit(); return; }
   if (a === 'premium-activate') {
@@ -2346,7 +2353,7 @@ document.addEventListener('click', (e) => {
     });
     return;
   }
-  if (a === 'open-privacy') { location.href = './privacy/'; return; }
+  if (a === 'open-privacy') { openInTab('./privacy/'); return; }
   if (a === 'ask-delete') { openDeleteSheet(); return; }
   if (a === 'do-delete') { deleteAccount(); return; }
   if (a === 'logout') {
