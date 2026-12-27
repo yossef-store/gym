@@ -771,3 +771,7 @@ input,textarea{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,25
 .land-price b{color:#a8e8ff!important}
 .land-price span,.land-tag,.land-feat p,.land-foot p{color:#a9c2d4!important}
 .land-feat{background:rgba(255,255,255,.05)!important;border-color:rgba(255,255,255,.10)!important}
+.dash-card b{color:#a8e8ff!important}
+.dash-card span{color:#a9c2d4!important}
+.form-cue{background:rgba(127,216,255,.10)!important;border-color:rgba(127,216,255,.26)!important;color:#a8e8ff!important}
+.form-list.ok li::marker{color:#5ff0d8!important}
