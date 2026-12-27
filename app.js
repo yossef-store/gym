@@ -867,8 +867,8 @@ const num = (n) => Math.round(n).toLocaleString('en-US');
 /* فتح صفحة تانية في تاب جديد — عشان الجلسة متضيعش لما ترجع للتطبيق */
 function openInTab(url) {
   let w = null;
-  try { w = window.open(url, '_blank', 'noopener'); } catch (e) { w = null; }
-  if (!w) location.href = url;
+  try { w = window.open(url, '_blank'); } catch (e) { w = null; }
+  if (w) { try { w.opener = null; } catch (e) {} } else { location.href = url; }
 }
 
 let toastTimer = null;
