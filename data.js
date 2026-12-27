@@ -43,7 +43,7 @@ const FOODS = [
   // ===== نشويات =====
   { id: 'rice',      n: 'رز أبيض مطبوخ',       cat: 'نشويات', p: 'طبق ٢٠٠ جم',  kcal: 260, pro: 5,  carb: 56,  fat: 1  },
   { id: 'pasta',     n: 'مكرونة بالصلصة',      cat: 'نشويات', p: 'طبق ٢٥٠ جم',  kcal: 380, pro: 12, carb: 70,  fat: 6  },
-  { id: 'baladi',    n: 'عيش بلدي',            cat: 'نشويات', p: 'رغيف ٩٠ جم',  kcal: 230, pro: 8,  carb: 45,  fat: 2  },
+  { id: 'baladi',    n: 'عيش بلدي',            cat: 'نشويات', p: 'رغيف ٩٠ جم',  kcal: 220, pro: 8,  carb: 49,  fat: 1  },
   { id: 'fino',      n: 'عيش فينو',            cat: 'نشويات', p: 'رغيف ٦٠ جم',  kcal: 165, pro: 5,  carb: 33,  fat: 2  },
   { id: 'toast',     n: 'توست أسمر',           cat: 'نشويات', p: 'شريحة',       kcal: 70,  pro: 3,  carb: 12,  fat: 1  },
   { id: 'oats',      n: 'شوفان جاف',           cat: 'نشويات', p: '٥٠ جم',       kcal: 190, pro: 6,  carb: 33,  fat: 4  },
