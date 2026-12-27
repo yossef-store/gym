@@ -749,3 +749,17 @@ input,textarea{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,25
 .w-bars i{background:linear-gradient(180deg,#7fd8ff,#5ff0d8)}
 /* رفع تباين الرمادي الصغير (كان متثبت في styles.css) */
 .tl-row span,.tl-body span,.tl-tag,.tl-head span,.tl-vol,.req-top span,.b-info span,.mp-head span,.mp-sum span,.form-ex,.form-h,.w-top span,.prog-val,.hist-meta,.soon span,.ios-hint,.ex-last,.photo-time,.shot-meta,.note,.kv span{color:var(--muted)!important}
+
+/* ===== تكميل سمة d1: إزالة أي أخضر ليموني متبقٍ ===== */
+.btn.primary,.acct-ava.premium,.add-btn,.ex-play svg{
+  background:linear-gradient(160deg,#7fd8ff,#5ff0d8)!important;color:#04141c!important;
+  border-color:transparent!important;box-shadow:0 8px 22px rgba(127,216,255,.28)!important;
+}
+.dash-row i.on{background:rgba(127,216,255,.16)!important;color:#a8e8ff!important}
+.acct-state.on{background:rgba(127,216,255,.16)!important;color:#a8e8ff!important;border-color:rgba(127,216,255,.30)!important}
+.acct-row.prime{background:linear-gradient(270deg,rgba(127,216,255,.12),rgba(127,216,255,.02))!important}
+.lock-big,.auth-logo{background:rgba(127,216,255,.14)!important;border-color:rgba(127,216,255,.30)!important;color:#a8e8ff!important}
+.search input:focus,.field input:focus{border-color:rgba(127,216,255,.55)!important}
+.tab.is-active svg{filter:drop-shadow(0 0 10px rgba(127,216,255,.45))}
+.rest-bar{border-color:rgba(127,216,255,.30)!important;background:linear-gradient(160deg,#0e1f36,#0a1526)!important}
+@media (max-width:430px){.greet strong{font-size:17px;white-space:nowrap}}
