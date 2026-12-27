@@ -702,7 +702,7 @@ body{
 .ex-name{font-weight:800;font-size:15px;letter-spacing:-.1px}
 .ex-meta{color:#bcd2e0}
 .set{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);border-radius:999px;color:#d8e9f4;font-weight:700;height:36px}
-.set.done{background:linear-gradient(135deg,rgba(127,216,255,.35),rgba(95,240,216,.3));border-color:rgba(255,255,255,.4);color:#04141c}
+.set.done{background:linear-gradient(135deg,#7fd8ff,#5ff0d8);border-color:rgba(255,255,255,.45);color:#04141c;box-shadow:0 6px 16px rgba(127,216,255,.28)}
 .food-row{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:22px;backdrop-filter:blur(14px)}
 .food-kcal{color:#a8e8ff;font-weight:800}
 .search input{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2);border-radius:999px;color:#f2f9ff}
@@ -711,12 +711,13 @@ body{
 .log-item b{color:#f2f9ff;font-weight:700}
 .log-item span{color:#bcd2e0;font-size:12px}
 .log-kcal{font-weight:800;color:#f2f9ff}
-.del{background:rgba(255,255,255,.10);color:#bcd2e0;border-radius:999px}
+.del{background:rgba(255,255,255,.10);color:#bcd2e0;border-radius:999px;width:36px;height:36px}
+.del svg{width:16px;height:16px}
 .totals{border-top:1px solid rgba(255,255,255,.18)}
 .hist-meta{color:#bcd2e0;font-size:11.5px}
 .hist-day span{color:#bcd2e0}
 .prog-val{color:#bcd2e0;font-size:12px}
-.hist-dot{background:linear-gradient(135deg,rgba(127,216,255,.35),rgba(95,240,216,.3));color:#04141c;border:1px solid rgba(255,255,255,.35);font-weight:800}
+.hist-dot{background:linear-gradient(135deg,#7fd8ff,#5ff0d8);color:#04141c;border:1px solid rgba(255,255,255,.45);font-weight:800}
 .w-top b{color:#fff}
 .w-top span{color:#bcd2e0}
 .tabbar{
@@ -775,3 +776,7 @@ input,textarea{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,25
 .dash-card span{color:#a9c2d4!important}
 .form-cue{background:rgba(127,216,255,.10)!important;border-color:rgba(127,216,255,.26)!important;color:#a8e8ff!important}
 .form-list.ok li::marker{color:#5ff0d8!important}
+
+/* ---- tap targets: keep the look, widen the hit area ---- */
+.link{padding:11px 4px;margin:-11px -4px}
+.btn.sm{min-height:38px;padding:9px 13px}
