@@ -690,7 +690,12 @@ function account() {
   const s = session();
   return { premium: isPremium(), name: accountName(), since: (s && s.since) || 0, u: (s && s.u) || '' };
 }
-function isPremium() { const s = session(); return !!(s && s.tier === 'premium'); }
+function isPremium() {
+  const s = session();
+  if (!s || s.tier !== 'premium') return false;
+  if (s.expires) { const t = new Date(s.expires).getTime(); if (t && t < Date.now()) return false; }
+  return true;
+}
 function accountName() { const s = session(); return (s && (s.name || s.u)) || (S.profile && S.profile.name) || 'حسابك'; }
 
 /* ------------------- الاتصال بالسيرفر (الحسابات) ------------------- */
@@ -741,7 +746,7 @@ async function bootSession() {
   try {
     const res = await apiCall('/api/load', { method: 'GET' });
     if (res && res.user) {
-      setSession(Object.assign({}, s, { u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner }));
+      setSession(Object.assign({}, s, { u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '' }));
       applyServerUser(res.user);
       save(); render();
     }
@@ -1650,6 +1655,10 @@ async function openRequestsSheet() {
   const rows = list.map((r) =>
     '<div class="req-row"><div class="req-top"><b>' + esc(r.name || r.u) + '</b><span>' + esc((r.ts || '').slice(0, 10)) + '</span></div>' +
       '<div class="req-phone">📱 ' + esc(r.phone || '') + '</div>' +
+      ((r.planName || r.amount || r.txn)
+        ? '<div class="req-meta">' + (r.planName ? 'الباقة: ' + esc(r.planName) + ' · ' + num(r.amount || 0) + ' ' + CURRENCY : '') +
+          (r.txn ? (r.planName ? ' · ' : '') + 'عملية: ' + esc(r.txn) : '') + '</div>'
+        : '') +
       (r.note ? '<div class="req-note">' + esc(r.note) + '</div>' : '') +
       '<button class="btn primary block" style="margin-top:8px" data-action="req-approve" data-id="' + esc(r.id) + '">موافقة وتفعيل بريميم</button>' +
     '</div>').join('');
@@ -1717,11 +1726,27 @@ async function loadSite() {
     if (res && res.site) { S.site = res.site; save(); render(); }
   } catch (e) { /* نكمل بالافتراضي */ }
 }
+function plansBlock() {
+  const m = PLANS[0], q = PLANS[1], y = PLANS[2];
+  const side = [q, y].map((p) =>
+    '<div class="plan-card">' +
+      '<div class="pc-top"><b>' + p.name + '</b></div>' +
+      '<div class="pc-price"><b>' + p.price + '</b><span>' + CURRENCY + '</span></div>' +
+      '<p class="pc-note">' + p.note + '</p>' +
+    '</div>').join('');
+  return '<div class="land-plans">' +
+    '<div class="lp-launch">🎉 عرض إطلاق لأول ١٠٠ مشترك</div>' +
+    '<div class="plan-card hot">' +
+      '<div class="pc-top"><b>' + m.name + '</b><span class="pc-badge">عرض الإطلاق</span></div>' +
+      '<div class="pc-price"><b>' + m.price + '</b><span>' + CURRENCY + ' ' + m.per + '</span>' + (m.was ? '<s>' + m.was + '</s>' : '') + '</div>' +
+      '<p class="pc-note">' + m.note + '</p>' +
+    '</div>' +
+    '<div class="plan-row">' + side + '</div>' +
+    '<p class="lp-foot">الأسعار بالجنيه المصري · التشريح وتحليل صور الأكل للمشتركين.</p>' +
+  '</div>';
+}
 function viewLanding() {
   const si = siteInfo();
-  const priceLine = si.price
-    ? '<div class="land-price"><b>' + esc(si.price) + '</b><span>' + esc(si.currency) + ' / شهر</span></div>'
-    : '<div class="land-price tbd"><b>السعر لسه بيتحدد</b><span>اشترك دلوقتي وهنبعتلك السعر أول ما يتحدد</span></div>';
   const hero = si.videoId
     ? '<div class="land-hero-video"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(si.videoId) + '?rel=0&playsinline=1" title="شرح التطبيق" allowfullscreen></iframe></div>'
     : '<div class="land-hero-video placeholder"><span class="ph-play">▶</span><span class="ph-txt">فيديو الشرح هيتحط هنا</span></div>';
@@ -1744,7 +1769,7 @@ function viewLanding() {
         '<button class="btn primary block" data-action="land-enter">ابدأ مجاناً</button>' +
         '<button class="btn ghost block" data-action="land-signin">عندي حساب — دخول</button>' +
       '</div>' +
-      priceLine +
+      plansBlock() +
     '</div>' +
     '<div class="land-feats">' + feats + '</div>' +
     '<div class="land-foot"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
@@ -1782,10 +1807,8 @@ function viewDashboard() {
       '<div class="dash-card"><b>' + money + '</b><span>' + esc(st.currency || 'ج.م') + ' محصّلة</span></div>' +
     '</div>' +
     '<div class="card" style="margin-top:12px">' +
-      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">السعر الشهري</h2></div>' +
-      '<p class="sub">' + (priceVal ? 'السعر الحالي: ' + esc(priceVal) + ' ' + esc(st.currency || 'ج.م') : 'لسه متحددش — بيظهر على صفحة التعريف كـ«بيتحدد».') + '</p>' +
-      '<div class="field"><label>السعر (سيبه فاضي لو لسه مش محدد)</label><input id="dashPrice" type="number" inputmode="decimal" dir="ltr" value="' + esc(priceVal) + '" placeholder="مثال: 99"></div>' +
-      '<button class="btn primary block" data-action="dash-save-price">احفظ السعر</button>' +
+      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">الأسعار</h2></div>' +
+      '<p class="sub">' + PLANS.map((p) => p.price + ' ' + CURRENCY + ' ' + p.name).join(' · ') + ' — ظاهرة على صفحة التعريف وفي شيت الاشتراك.</p>' +
     '</div>' +
     '<div class="card" style="margin-top:12px">' +
       '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">طلبات الاشتراك</h2><button class="link" data-action="open-requests">عرض الكل</button></div>' +
@@ -2148,7 +2171,7 @@ async function authSubmit() {
     if (signup) S.legal = { v: 1, at: Date.now() };   // سجل الموافقة على سياسة الخصوصية
     const payload = signup ? { u: u, p: pw, name: nm, data: syncPayload() } : { u: u, p: pw };
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
-    setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, since: Date.now() });
+    setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '', since: Date.now() });
     applyServerUser(res.user);
     save(); render();
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
@@ -2182,7 +2205,7 @@ function openAccountSheet() {
     '</div>' +
     '<div class="acct-group">' +
       (on
-        ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين</span></span><span class="acct-ok">✓</span></div>'
+        ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين' + ((session() || {}).expires ? ' · لحد ' + fmtDate(session().expires) : '') + '</span></span><span class="acct-ok">✓</span></div>'
         : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح وتحليل الأكل بالـAI' })) +
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
       ((session() || {}).owner ? acctRow({ action: 'open-dashboard', title: 'لوحة التحكم', sub: 'المستخدمين والاشتراكات والفلوس' }) : '') +
@@ -2200,22 +2223,69 @@ function openAccountSheet() {
   );
 }
 
+let payPlan = null;
 function openPremiumForm() {
+  const cards = PLANS.map((p) =>
+    '<button class="plan-pick' + (p.id === PLANS[0].id ? ' hot' : '') + '" data-action="pick-plan" data-id="' + p.id + '">' +
+      '<b>' + p.name + '</b>' +
+      '<span class="pp-price">' + p.price + ' ' + CURRENCY + '</span>' +
+      '<em>' + p.note + '</em>' +
+    '</button>').join('');
   openSheet(
     '<h3>اشتراك بريميم</h3>' +
-    '<p class="sub">التشريح وتحليل صورة الأكل بالـAI للمشتركين بس. لو معاك كود اشتراك اكتبه هنا وهيتفعّل على حسابك.</p>' +
+    '<p class="sub">التشريح وتحليل صورة الأكل بالـAI للمشتركين. اختار الباقة اللي تناسبك:</p>' +
+    '<div class="plan-picks">' + cards + '</div>' +
+    '<div class="or-line">أو</div>' +
     '<div class="field"><label>كود الاشتراك</label><input id="pCode" type="text" dir="ltr" autocapitalize="characters" spellcheck="false" placeholder="TAMREEN-XXXX"></div>' +
     '<p class="note" id="pErr" style="color:var(--fat);margin:-4px 0 12px;display:none">الكود مش صح — اتأكد منه وجرّب تاني.</p>' +
-    '<button class="btn primary block" data-action="premium-activate">فعّل الاشتراك</button>' +
-    '<div class="or-line">أو</div>' +
-    '<p class="sub">مش معاك كود؟ حوّل على فودافون كاش / انستاباي وابعت الطلب، وهنفعّله على حسابك.</p>' +
-    '<div class="field"><label>الرقم اللي حوّلت منه</label><input id="rPhone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
-    '<div class="field"><label>ملاحظة (اختياري)</label><input id="rNote" type="text" placeholder="المبلغ وطريقة التحويل"></div>' +
-    '<button class="btn ghost block" data-action="req-send">ابعت طلب اشتراك</button>' +
+    '<button class="btn primary block" data-action="premium-activate">فعّل بكود</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
   );
   setTimeout(() => { const c = el('pCode'); if (c) c.focus(); }, 120);
+}
+
+function openPaySteps(planId) {
+  const p = PLANS.find((x) => x.id === planId) || PLANS[0];
+  payPlan = p;
+  openSheet(
+    '<h3>الدفع بفودافون كاش</h3>' +
+    '<div class="pay-amt"><b>' + p.price + ' ' + CURRENCY + '</b><span>باقة ' + p.name + '</span></div>' +
+    '<div class="pay-steps">' +
+      '<div class="ps"><i>1</i><div><b>حوّل ' + p.price + ' ' + CURRENCY + ' على الرقم ده</b>' +
+        '<div class="pay-num" dir="ltr">' + esc(VODAFONE_CASH) + '</div>' +
+        '<button class="link" data-action="copy-vc">انسخ الرقم</button></div></div>' +
+      '<div class="ps"><i>2</i><div><b>خد رقم العملية</b><span>هتلاقيه في رسالة التأكيد من فودافون كاش بعد التحويل.</span></div></div>' +
+      '<div class="ps"><i>3</i><div><b>ابعت الطلب تحت</b><span>اكتب الرقم اللي حوّلت منه ورقم العملية، وهنراجع ونفعّل الاشتراك.</span></div></div>' +
+    '</div>' +
+    '<div class="field"><label>الرقم اللي حوّلت منه</label><input id="rPhone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
+    '<div class="field"><label>رقم عملية التحويل</label><input id="rTxn" type="text" dir="ltr" inputmode="numeric" placeholder="من رسالة فودافون كاش"></div>' +
+    '<div class="field"><label>ملاحظة (اختياري)</label><input id="rNote" type="text" placeholder="أي تفاصيل تحب تضيفها"></div>' +
+    '<button class="btn primary block" data-action="req-send">ابعت الطلب</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="open-premium-form">رجع للباقات</button>'
+  );
+}
+
+function copyText(txt) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => toast('الرقم اتنسخ')).catch(() => legacyCopy(txt));
+      return;
+    }
+  } catch (e) {}
+  legacyCopy(txt);
+}
+function legacyCopy(txt) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('الرقم اتنسخ');
+  } catch (e) { toast('انسخ الرقم بإيدك: ' + txt); }
 }
 
 function openPremiumRequired(feature) {
@@ -2466,13 +2536,18 @@ document.addEventListener('click', (e) => {
   if (a === 'req-send') {
     const phone = (el('rPhone') ? el('rPhone').value.trim() : '');
     const note = (el('rNote') ? el('rNote').value.trim() : '');
+    const txn = (el('rTxn') ? el('rTxn').value.trim() : '');
+    const p = payPlan || PLANS[0];
     if (phone.replace(/[^0-9]/g, '').length < 8) { toast('اكتب رقم المحفظة اللي حوّلت منه'); return; }
-    apiCall('/api/request-sub', { method: 'POST', body: JSON.stringify({ phone: phone, note: note }) }).then(() => {
-      openSheet('<h3>طلبك وصل ✓</h3><p class="sub">هنراجع التحويل ونفعّل الاشتراك على حسابك. هتلاقي المميزات مفتوحة أول ما تدخل تاني.</p>' +
+    if (txn.replace(/[^0-9A-Za-z]/g, '').length < 4) { toast('اكتب رقم عملية التحويل من رسالة فودافون كاش'); return; }
+    apiCall('/api/request-sub', { method: 'POST', body: JSON.stringify({ phone: phone, note: note, txn: txn, planId: p.id }) }).then(() => {
+      openSheet('<h3>طلبك وصل ✓</h3><p class="sub">باقة ' + p.name + ' — ' + p.price + ' ' + CURRENCY + '. هنراجع التحويل ونفعّل الاشتراك على حسابك، وهتلاقي المميزات مفتوحة أول ما تدخل تاني.</p>' +
         '<button class="btn primary block" data-action="close-sheet">تمام</button>');
     }).catch((e) => toast(e.code === 'bad_phone' ? 'الرقم مش صح' : 'مش عارف أبعت الطلب دلوقتي'));
     return;
   }
+  if (a === 'pick-plan') { openPaySteps(t.dataset.id); return; }
+  if (a === 'copy-vc') { copyText(VODAFONE_CASH); return; }
   if (a === 'open-remind') { openRemindSheet(); return; }
   if (a === 'rem-toggle') {
     const r = remind();

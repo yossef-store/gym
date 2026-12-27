@@ -782,3 +782,40 @@ input,textarea{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,25
 .btn.sm{min-height:38px;padding:9px 13px}
 /* شريط الراحة ما يغطّيش آخر محتوى */
 body:has(#restBar) .view{padding-bottom:calc(164px + env(safe-area-inset-bottom))}
+
+
+/* ===== الأسعار والباقات ===== */
+.land-plans{margin-top:18px;display:flex;flex-direction:column;gap:10px}
+.lp-launch{background:linear-gradient(270deg,rgba(127,216,255,.18),rgba(95,240,216,.10));border:1px solid rgba(127,216,255,.34);color:#a8e8ff;font-size:12px;font-weight:700;padding:8px 12px;border-radius:12px;text-align:center}
+.plan-card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);border-radius:16px;padding:14px;text-align:right}
+.plan-card.hot{border-color:rgba(127,216,255,.45);background:linear-gradient(160deg,rgba(127,216,255,.14),rgba(127,216,255,.04))}
+.pc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#e7eef6}
+.pc-badge{font-size:10.5px;font-weight:700;color:#061020;background:#7fd8ff;border-radius:999px;padding:3px 8px}
+.pc-price{display:flex;align-items:baseline;gap:6px;margin-top:6px;flex-wrap:wrap}
+.pc-price b{font-size:26px;font-weight:800;color:#a8e8ff}
+.pc-price span{font-size:11.5px;color:#a9c2d4}
+.pc-price s{font-size:12px;color:#7d8b9c}
+.pc-note{margin:6px 0 0;font-size:11.5px;color:#a9c2d4;line-height:1.5}
+.plan-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lp-foot{margin:2px 0 0;font-size:11px;color:#8b9aab;text-align:center}
+.plan-picks{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.plan-pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;text-align:right;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:12px;color:#e7eef6;font:inherit;cursor:pointer}
+.plan-pick.hot{border-color:rgba(127,216,255,.42);background:linear-gradient(270deg,rgba(127,216,255,.14),rgba(127,216,255,.03))}
+.plan-pick b{font-size:14px}
+.plan-pick .pp-price{margin-inline-start:auto;font-size:14px;font-weight:800;color:#a8e8ff;white-space:nowrap}
+.plan-pick em{flex:1 0 100%;font-size:11px;color:#8b9aab;font-style:normal}
+.pay-amt{display:flex;align-items:baseline;justify-content:center;gap:8px;margin:6px 0 14px}
+.pay-amt b{font-size:28px;font-weight:800;color:#a8e8ff}
+.pay-amt span{font-size:12px;color:#a9c2d4}
+.pay-steps{display:flex;flex-direction:column;gap:12px;margin-bottom:14px}
+.ps{display:flex;gap:10px;align-items:flex-start}
+.ps i{flex:0 0 24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(127,216,255,.16);color:#a8e8ff;font-size:12px;font-weight:700;font-style:normal}
+.ps div{display:flex;flex-direction:column;gap:4px}
+.ps b{font-size:13px;color:#e7eef6}
+.ps span{font-size:11.5px;color:#a9c2d4;line-height:1.5}
+.pay-num{margin-top:4px;font-family:ui-monospace,Menlo,monospace;font-size:19px;font-weight:800;letter-spacing:1px;color:#061020;background:#7fd8ff;border-radius:10px;padding:8px 12px;text-align:center;user-select:all}
+.price-mini{display:flex;flex-direction:column;gap:6px;background:rgba(127,216,255,.08);border:1px solid rgba(127,216,255,.22);border-radius:12px;padding:10px 12px;margin:8px 0 12px}
+.price-mini div{display:flex;gap:8px;align-items:baseline}
+.price-mini b{font-size:13px;color:#a8e8ff;white-space:nowrap}
+.price-mini span{font-size:11px;color:#a9c2d4}
+.req-meta{font-size:11.5px;color:#a8e8ff;margin-top:4px}
