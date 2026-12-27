@@ -1241,7 +1241,7 @@ function mealPlanSection() {
       '<button class="link" data-action="plan-new">خطة تانية</button></div>' +
     '<div class="card">' +
       '<div class="mp-sum"><b>' + num(tot.kcal) + '</b><span>من ' + num(tg.kcal) + ' سعرة</span>' +
-        '<span class="delta ' + (Math.abs(diff) <= 150 ? 'up' : 'same') + '">' + (diff > 0 ? '+' : '') + diff + '</span></div>' +
+        '<span class="delta ' + (Math.abs(diff) <= 150 ? 'up' : 'same') + '">' + '\u200e' + (diff > 0 ? '+' : '') + diff + '</span></div>' +
       '<div class="mp-macros">بروتين ' + num(tot.pro) + ' / ' + num(tg.pro) + ' جم · كارب ' + num(tot.carb) + ' جم · دهون ' + num(tot.fat) + ' جم</div>' +
       rows +
       '<button class="btn ghost block" data-action="plan-add-all" style="margin-top:12px">أضف الخطة كلها لسجل النهاردة</button>' +
@@ -1424,7 +1424,7 @@ function weightCard() {
     '<div class="section-head"><h2>وزنك</h2><button class="link" data-action="open-weight">سجّل وزن</button></div>' +
     '<div class="card">' +
       '<div class="w-top"><b>' + (lw ? lw.kg : '—') + '</b><span>كجم</span>' +
-        (l.length > 1 ? '<span class="delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'same') + '">' + (diff > 0 ? '+' : '') + diff + ' كجم</span>' : '') +
+        (l.length > 1 ? '<span class="delta ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'same') + '">' + '\u200e' + (diff > 0 ? '+' : '') + diff + ' كجم</span>' : '') +
       '</div>' +
       (vals.length >= 2 ? '<div class="w-bars">' + bars + '</div><p class="note">آخر ' + vals.length + ' تسجيل</p>' : '<p class="note">' + (vals.length ? 'آخر تسجيل: ' + lw.kg + ' كجم' : 'لسه مفيش تسجيلات — دوس «سجّل وزن».') + '</p>') +
     '</div>' +
@@ -1992,8 +1992,8 @@ function viewHistory() {
     const last = series[0], before = series[1];
     const diff = before ? Math.round((last.kg - before.kg) * 10) / 10 : 0;
     const badge = !before ? '' : diff > 0
-      ? '<span class="delta up">+' + diff + ' كجم</span>'
-      : diff < 0 ? '<span class="delta down">' + diff + ' كجم</span>'
+      ? '<span class="delta up">\u200e+' + diff + ' كجم</span>'
+      : diff < 0 ? '<span class="delta down">\u200e' + diff + ' كجم</span>'
       : '<span class="delta same">ثابت</span>';
     return '<div class="prog-row">' +
       '<div class="prog-top"><span class="prog-name">' + esc(ex.n) + '</span>' + badge +
