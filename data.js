@@ -29,6 +29,7 @@ const FOODS = [
   { id: 'chicken',   n: 'فراخ مشوية (صدر)',    cat: 'بروتين', p: '١٥٠ جم',      kcal: 250, pro: 45, carb: 0,   fat: 6  },
   { id: 'beef',      n: 'لحمة مشوية',          cat: 'بروتين', p: '١٥٠ جم',      kcal: 330, pro: 40, carb: 0,   fat: 18 },
   { id: 'fish',      n: 'سمك بلطي مشوي',       cat: 'بروتين', p: 'حبة ٢٠٠ جم',  kcal: 260, pro: 40, carb: 0,   fat: 10 },
+  { id: 'fesikh',   n: 'فسيخ',               cat: 'بروتين', p: '١٠٠ جم',       kcal: 255, pro: 25, carb: 0,   fat: 17 },
   { id: 'shrimp',    n: 'جمبري مشوي',          cat: 'بروتين', p: '١٥٠ جم',      kcal: 160, pro: 30, carb: 2,   fat: 3  },
   { id: 'tuna',      n: 'تونة (مصفاة)',        cat: 'بروتين', p: 'علبة ١٤٠ جم', kcal: 180, pro: 30, carb: 0,   fat: 6  },
   { id: 'egg',       n: 'بيضة مسلوقة',         cat: 'بروتين', p: 'بيضة',        kcal: 78,  pro: 6,  carb: 1,   fat: 5  },
