@@ -26,18 +26,18 @@
   var css =
     '#premiumGate{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;' +
       'align-items:center;justify-content:center;gap:6px;padding:28px 22px calc(28px + env(safe-area-inset-bottom));' +
-      'background:radial-gradient(700px 400px at 80% -10%, rgba(200,247,81,.10), transparent 60%),#0a0e13;' +
-      'color:#eef3f8;font-family:"Cairo","Segoe UI",system-ui,-apple-system,Arial,sans-serif;' +
+      'background:radial-gradient(700px 400px at 80% -10%, rgba(127,216,255,.10), transparent 60%),#061020;' +
+      'color:#f2f9ff;font-family:"Cairo","Segoe UI",system-ui,-apple-system,Arial,sans-serif;' +
       'text-align:center;direction:rtl}' +
     '#premiumGate .g-ic{width:66px;height:66px;border-radius:21px;display:grid;place-items:center;' +
-      'background:rgba(200,247,81,.12);border:1px solid rgba(200,247,81,.24);color:#c8f751;margin-bottom:6px}' +
+      'background:rgba(127,216,255,.12);border:1px solid rgba(127,216,255,.24);color:#7fd8ff;margin-bottom:6px}' +
     '#premiumGate .g-ic svg{width:30px;height:30px}' +
     '#premiumGate h1{font-size:19px;font-weight:800;margin:0}' +
-    '#premiumGate p{font-size:12.5px;color:#8b9aab;line-height:1.7;margin:6px 0 18px;max-width:300px}' +
+    '#premiumGate p{font-size:12.5px;color:#bcd2e0;line-height:1.7;margin:6px 0 18px;max-width:300px}' +
     '#premiumGate a{display:inline-flex;align-items:center;justify-content:center;width:100%;max-width:320px;' +
       'padding:13px 16px;border-radius:14px;font-size:14px;font-weight:800;text-decoration:none;' +
-      'background:linear-gradient(160deg,#c8f751,#a7e02f);color:#0b1006;box-shadow:0 8px 22px rgba(200,247,81,.2)}' +
-    '#premiumGate a.ghost{background:transparent;color:#eef3f8;border:1px solid rgba(255,255,255,.14);' +
+      'background:linear-gradient(135deg,#7fd8ff,#5ff0d8);color:#04141c;box-shadow:0 8px 22px rgba(127,216,255,.28)}' +
+    '#premiumGate a.ghost{background:transparent;color:#f2f9ff;border:1px solid rgba(255,255,255,.16);' +
       'box-shadow:none;margin-top:10px;font-weight:700}' +
     'html,body{overflow:hidden!important}';
 
