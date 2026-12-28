@@ -1971,7 +1971,9 @@ function initHeroScroll() {
   heroPreload();
   const step = () => {
     heroRaf = 0;
-    const top = sec.offsetTop, hgt = sec.offsetHeight;
+    const s2 = document.getElementById('hs');
+    if (!s2) return;
+    const top = s2.offsetTop, hgt = s2.offsetHeight;
     const p = Math.min(1, Math.max(0, (window.scrollY - top) / Math.max(1, hgt - window.innerHeight)));
     window.__hd = { y: window.scrollY, top: top, hgt: hgt, ih: window.innerHeight, p: p };
     const fr = Math.round(p * (HERO_FRAMES.length - 1));
@@ -1979,8 +1981,12 @@ function initHeroScroll() {
     heroLines(p);
   };
   const onScroll = () => { if (!heroRaf) heroRaf = requestAnimationFrame(step); };
-  window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll, { passive: true });
+  if (!window.__heroBound) {
+    window.__heroBound = 1;
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    window.__heroStep = step;
+  }
   step();
 }
 /* تايبوجرافي ضخم: كل كلمة تظهر لوحدها */
@@ -2003,6 +2009,7 @@ function initDust() {
   if (calm) { cv.style.display = 'none'; return; }
   dustCtx = cv.getContext('2d');
   const fit = () => {
+    const cvn = document.getElementById('dust'); if (cvn) { cv = cvn; dustCtx = cvn.getContext('2d'); }
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     dustW = cv.clientWidth || window.innerWidth; dustH = cv.clientHeight || window.innerHeight;
     cv.width = Math.round(dustW * dpr); cv.height = Math.round(dustH * dpr);
@@ -2042,10 +2049,11 @@ function initMicro() {
   const nav = document.getElementById('lnav');
   const onScroll = () => {
     const h = document.documentElement.scrollHeight - window.innerHeight;
-    if (bar) bar.style.transform = 'scaleY(' + (h > 0 ? Math.min(1, window.scrollY / h) : 0) + ')';
-    if (nav) nav.classList.toggle('solid', window.scrollY > 40);
+    const b2 = document.getElementById('sprog'), n2 = document.getElementById('lnav');
+    if (b2) b2.style.transform = 'scaleY(' + (h > 0 ? Math.min(1, window.scrollY / h) : 0) + ')';
+    if (n2) n2.classList.toggle('solid', window.scrollY > 40);
   };
-  window.addEventListener('scroll', onScroll, { passive: true });
+  if (!window.__microBound) { window.__microBound = 1; window.addEventListener('scroll', onScroll, { passive: true }); }
   onScroll();
   const mag = document.querySelectorAll('[data-mag]');
   for (let i = 0; i < mag.length; i++) {
