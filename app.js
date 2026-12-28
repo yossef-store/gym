@@ -3,6 +3,21 @@
    كل البيانات محفوظة على التلفون نفسه (localStorage)، مفيش سيرفر ومفيش حساب. */
 
 const KEY = 'tamreen.v1';
+/* كل البيانات المحلية مربوطة بمعرّف الحساب — مفيش حسابين بيتشاركوا نفس المفتاح.
+   CUR_U بيتظبط مع الدخول/الخروج، وقبل الدخول بيبقى 'guest'. */
+var CUR_U = '';
+function stateKey() { return KEY + ':' + (CUR_U || 'guest'); }
+function photoDBName() { return 'tamreen-photos-' + (CUR_U || 'guest'); }
+function wipeLocalState() {
+  try {
+    const kill = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k === KEY || k.indexOf(KEY + ':') === 0)) kill.push(k);
+    }
+    for (let j = 0; j < kill.length; j++) localStorage.removeItem(kill[j]);
+  } catch (e) { /* مفيش تخزين */ }
+}
 const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTH_NAMES = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 
@@ -33,7 +48,7 @@ const PhotoStore = (() => {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve, reject) => {
       if (!window.indexedDB) { reject(new Error('no-indexeddb')); return; }
-      const req = indexedDB.open('tamreen-photos', 1);
+      const req = indexedDB.open(photoDBName(), 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos');
@@ -56,7 +71,8 @@ const PhotoStore = (() => {
   return {
     put: (id, blob) => run('readwrite', (s) => s.put(blob, id)),
     get: (id) => run('readonly', (s) => s.get(id)),
-    del: (id) => run('readwrite', (s) => s.delete(id))
+    del: (id) => run('readwrite', (s) => s.delete(id)),
+    reset: () => { dbPromise = null; }
   };
 })();
 
@@ -644,7 +660,7 @@ let S = load();
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(stateKey());
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw);
     return Object.assign(defaultState(), parsed, { ui: Object.assign(defaultState().ui, parsed.ui || {}) });
@@ -653,7 +669,7 @@ function load() {
   }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* مساحة ممتلئة */ }
+  try { localStorage.setItem(stateKey(), JSON.stringify(S)); } catch (e) { /* مساحة ممتلئة */ }
   scheduleSync();
 }
 function todayKey(d) {
@@ -682,6 +698,8 @@ try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* مفيش تخزين
 function session() { return MEM_SESSION; }
 function setSession(s) {
   MEM_SESSION = s ? s : null;
+  const nu = (s && s.u) || '';
+  if (nu !== CUR_U) { CUR_U = nu; try { PhotoStore.reset(); } catch (e) {} }
   try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* مفيش تخزين */ }
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
@@ -751,7 +769,7 @@ async function bootSession() {
       save(); render();
     }
   } catch (e) {
-    if (e.code === 'auth' || e.code === 'http401') { setSession(null); render(); toast('الجلسة خلصت — ادخل تاني'); }
+    if (e.code === 'auth' || e.code === 'http401') { wipeLocalState(); setSession(null); S = defaultState(); render(); toast('الجلسة خلصت — ادخل تاني'); }
   }
 }
 
@@ -2239,10 +2257,15 @@ async function authSubmit() {
   if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
   try {
     const signup = authMode === 'signup';
-    if (signup) S.legal = { v: 1, at: Date.now() };   // سجل الموافقة على سياسة الخصوصية
-    const payload = signup ? { u: u, p: pw, name: nm, data: syncPayload() } : { u: u, p: pw };
+    /* مفيش رفع لأي بيانات محلية وقت التسجيل: الحساب الجديد بيبدأ فاضي،
+       والبيانات بتيجي من السيرفر بس بعد الدخول. */
+    const payload = signup ? { u: u, p: pw, name: nm } : { u: u, p: pw };
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
+    /* الحساب اتغير: امسح كل حالة محلية قديمة قبل ما نحط بيانات الحساب الجديد */
+    wipeLocalState();
+    S = defaultState();
     setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '', since: Date.now() });
+    if (signup) S.legal = { v: 1, at: Date.now() };   // سجل الموافقة على سياسة الخصوصية
     applyServerUser(res.user);
     save(); render();
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
@@ -2443,9 +2466,9 @@ async function deleteAccount() {
       return;
     }
   }
-  try { localStorage.removeItem(KEY); } catch (e) {}
+  wipeLocalState();
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-  try { indexedDB.deleteDatabase('tamreen-photos'); } catch (e) {}
+  try { indexedDB.deleteDatabase(photoDBName()); } catch (e) {}
   setSession(null);
   S = defaultState();
   closeSheet();
@@ -2557,7 +2580,8 @@ document.addEventListener('click', (e) => {
   if (a === 'do-delete') { deleteAccount(); return; }
   if (a === 'logout') {
     apiCall('/api/signout', { method: 'POST', body: '{}' }).catch(() => {});
-    setSession(null); S.ui.seen = true; S.ui.tab = 'home'; S.dash = null; closeSheet(); render();
+    wipeLocalState();
+    setSession(null); S = defaultState(); S.ui.seen = true; S.ui.tab = 'home'; closeSheet(); render();
     toast('اتسجلت خروج');
     return;
   }
