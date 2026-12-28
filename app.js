@@ -1922,7 +1922,7 @@ function demoSection() {
 /* ============================================================
    هيرو بالسكرول: image sequence على canvas + عبارات متغيرة
    ============================================================ */
-const HERO_FRAMES = ['./hero/f1.jpg', './hero/f2.jpg', './hero/f3.jpg', './hero/f4.jpg', './hero/f5.jpg', './hero/f6.jpg'];
+const HERO_FRAMES = ['./hero/f1.jpg?v=2', './hero/f2.jpg?v=2', './hero/f3.jpg?v=2', './hero/f4.jpg?v=2', './hero/f5.jpg?v=2', './hero/f6.jpg?v=2'];
 const HERO_LINES = ['برنامجك جاهز', 'سجّل كل مجموعة', 'شوف تقدمك', 'أكلك محسوب'];
 let heroImgs = [], heroReady = 0, heroRaf = 0, heroLastFrame = -1, heroLastLine = -1;
 
@@ -1975,7 +1975,6 @@ function initHeroScroll() {
     if (!s2) return;
     const top = s2.offsetTop, hgt = s2.offsetHeight;
     const p = Math.min(1, Math.max(0, (window.scrollY - top) / Math.max(1, hgt - window.innerHeight)));
-    window.__hd = { y: window.scrollY, top: top, hgt: hgt, ih: window.innerHeight, p: p };
     const fr = Math.round(p * (HERO_FRAMES.length - 1));
     if (fr !== heroLastFrame) { heroLastFrame = fr; heroDraw(p); }
     heroLines(p);
