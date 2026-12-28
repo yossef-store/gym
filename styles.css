@@ -265,6 +265,8 @@ ul{margin:0;padding:0;list-style:none}
   border:1px solid var(--line-2);color:var(--txt);font-size:16px;outline:none;
 }
 .field input:focus{border-color:rgba(200,247,81,.55);background:rgba(255,255,255,.07)}
+.field input[type=number]{color:var(--txt);-webkit-text-fill-color:var(--txt)}
+.field input::placeholder{color:var(--muted-2);opacity:1}
 .field-row{display:flex;gap:10px}
 .field-row .field{flex:1}
 .seg{display:flex;gap:8px}
@@ -615,6 +617,14 @@ body.landing .topbar{display:none}
 button.dash-row{width:100%;font-family:inherit;background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.05);color:inherit;cursor:pointer;text-align:right}
 button.dash-row:active{background:rgba(255,255,255,.05)}
 .dash-row .chev{margin-inline-start:2px;font-style:normal;color:#5d6a7a;font-size:15px;line-height:1}
+.trust-line{margin:0 0 14px;text-align:center;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.trust-line a{color:var(--acc)}
+.warn-box{background:rgba(255,120,120,.09);border:1px solid rgba(255,120,120,.35);border-radius:14px;padding:11px 12px;margin:0 0 14px}
+.warn-box b{display:block;font-size:12.5px;color:#ffb3b3;margin-bottom:4px}
+.warn-box span{font-size:11.5px;line-height:1.6;color:#e6c9c9}
+.ps-name{display:block;font-size:11.5px;color:var(--muted);margin:6px 0 4px}
+.icon-btn.anat{flex-direction:column;gap:1px;width:auto;padding:4px 6px}
+.icon-btn.anat .ib-lbl{font-size:9.5px;line-height:1;color:var(--muted);font-weight:700}
 .err-row{display:block;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.05)}
 .err-row:last-child{border-bottom:0}
 .err-row b{display:block;font-size:12px;font-weight:600;color:#ffb3b3;text-align:left;overflow-wrap:anywhere;word-break:break-word;unicode-bidi:plaintext}
@@ -927,7 +937,7 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 .th-b{margin:16px 0 0;font-family:'Tajawal',system-ui,sans-serif;font-size:14px;font-style:italic;letter-spacing:.04em;color:var(--muted)}
 
 .land-body{position:relative;z-index:1;padding:0 16px}
-.land-feats,.land-foot{content-visibility:auto;contain-intrinsic-size:700px}
+.land-feats,.land-foot{content-visibility:auto;contain-intrinsic-size:auto 320px}
 .land-feat,.ld-card{position:relative;overflow:hidden;transition:transform .25s ease}
 .land-feat::after,.ld-card::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s ease;
   background:radial-gradient(200px 200px at var(--mx,50%) var(--my,50%),rgba(200,247,81,.12),transparent 70%)}
@@ -945,7 +955,8 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 .hs-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;padding:6px 0}
 .hs-phone{position:relative;width:78%;max-height:100%;aspect-ratio:390/690;border-radius:28px;overflow:hidden;
   border:1px solid rgba(255,255,255,.14);
-  box-shadow:0 26px 60px rgba(0,0,0,.62),0 0 0 7px rgba(255,255,255,.035);background:#070b10}
+  box-shadow:0 26px 60px rgba(0,0,0,.62),0 0 0 7px rgba(255,255,255,.035);
+  background:#0a1220 url('./hero/f1.jpg') center/cover no-repeat}
 .hs-phone #hsCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hs-bottom{flex:0 0 104px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative}
 .hs-cta{position:static;bottom:auto;opacity:0;transform:translateY(12px);transition:opacity .4s,transform .4s;pointer-events:none}

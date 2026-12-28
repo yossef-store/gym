@@ -813,7 +813,7 @@ async function bootSession() {
 function targets(profile) {
   if (!profile) return null;
   const w = +profile.weight || 0, h = +profile.height || 0, age = +profile.age || 25;
-  const bmr = 10 * w + 6.25 * h - 5 * age + 5;                 // معادلة Mifflin-St Jeor (راجل)
+  const bmr = 10 * w + 6.25 * h - 5 * age + (profile.sex === 'f' ? -161 : 5);   // Mifflin-St Jeor — حسب الجنس
   const act = profile.activity === 'high' ? 1.725 : profile.activity === 'low' ? 1.375 : 1.55;
   const tdee = bmr * act;
   const goal = profile.goal || 'bulk';
@@ -1283,7 +1283,7 @@ const MEAL_PLAN = [
   { name: 'الفطار', share: 0.25, cats: ['ألبان', 'نشويات', 'فاكهة'] },
   { name: 'الغدا', share: 0.35, cats: ['بروتين', 'نشويات', 'مصري'] },
   { name: 'العشا', share: 0.28, cats: ['بروتين', 'ألبان', 'فاكهة'] },
-  { name: 'سناك', share: 0.12, cats: ['إضافات', 'فاكهة'] }
+  { name: 'سناك', share: 0.12, cats: ['فاكهة', 'ألبان'] }
 ];
 function foodById(id) { return FOODS.find((f) => f.id === id) || null; }
 function planPick(cat, seed, used) {
@@ -1665,7 +1665,7 @@ function openRemindSheet() {
     '<h3>تذكير التمرين</h3>' +
     '<p class="sub">اختار الأيام والوقت — التطبيق يفكّرك، وتحطه في تقويم تليفونك كمان عشان يوصلك حتى لو التطبيق مقفول.</p>' +
     '<div class="stepper"><span>التذكير</span><div class="step-ctl">' +
-      '<button data-action="rem-toggle" class="' + (r.on ? 'on' : '') + '" style="width:auto;padding:0 14px">' + (r.on ? 'مفعّل ✓' : 'مقفول') + '</button></div></div>' +
+      '<button data-action="rem-toggle" class="' + (r.on ? 'on' : '') + '" style="width:auto;padding:0 14px">' + (r.on ? 'مفعّل ✓' : 'مطفي') + '</button></div></div>' +
     '<div class="chips" style="margin-bottom:12px">' + chips + '</div>' +
     '<div class="stepper"><span>الوقت</span><div class="step-ctl">' +
       '<input id="remTime" type="time" value="' + esc(r.time || '19:00') + '" style="background:transparent;border:0;color:#c8f751;font-family:inherit;font-size:16px;font-weight:800"></div></div>' +
@@ -1976,7 +1976,14 @@ function heroDraw(p) {
   const cv = document.getElementById('hsCanvas');
   if (!cv || !heroImgs.length) return;
   const img = heroImgs[Math.min(heroImgs.length - 1, Math.max(0, Math.round(p * (heroImgs.length - 1))))];
-  if (!img || !img.naturalWidth) return;
+  if (!img) return;
+  if (!img.naturalWidth) {                       // الصورة لسه بتحمّل: ارسم أول ما توصل
+    if (!img.dataset.waiting) {
+      img.dataset.waiting = '1';
+      img.addEventListener('load', () => { img.dataset.waiting = ''; heroDraw(p); }, { once: true });
+    }
+    return;
+  }
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = cv.clientWidth || 390, h = cv.clientHeight || 600;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
@@ -2017,6 +2024,7 @@ function initHeroScroll() {
     heroLines(p);
   };
   const onScroll = () => { if (!heroRaf) heroRaf = requestAnimationFrame(step); };
+  const firstPaint = () => { heroDraw(0); heroLines(0); };
   if (!window.__heroBound) {
     window.__heroBound = 1;
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -2024,6 +2032,9 @@ function initHeroScroll() {
     window.__heroStep = step;
   }
   step();
+  /* أول فريم فورًا بعد ما المتصفح يرتّب الصفحة — مش مستنيين سكرول */
+  requestAnimationFrame(() => { firstPaint(); requestAnimationFrame(firstPaint); });
+  if (document.readyState !== 'complete') window.addEventListener('load', firstPaint, { once: true });
 }
 /* تايبوجرافي ضخم: كل كلمة تظهر لوحدها */
 function initTypeReveal() {
@@ -2143,13 +2154,12 @@ function viewLanding() {
     '<h2 class="th-a">' +
       '<span class="tw">تدرّب</span> <span class="tw">بقوة.</span> <span class="tw">كُل</span> <span class="tw">صح.</span>' +
     '</h2>' +
-    '<p class="th-b">Your program, your food, your weight</p>' +
   '</section>';
   const stats = '<div class="land-stats rv">' +
-    '<div class="ls-item"><b data-count="' + exCount + '">0</b><span>تمرين</span></div>' +
-    '<div class="ls-item"><b data-count="' + foodCount + '">0</b><span>أكلة مصرية</span></div>' +
-    '<div class="ls-item"><b data-count="24">0</b><span>عضلة</span></div>' +
-    '<div class="ls-item"><b data-count="3">0</b><span>برامج</span></div>' +
+    '<div class="ls-item"><b>' + num(exCount) + '</b><span>تمرين</span></div>' +
+    '<div class="ls-item"><b>' + num(foodCount) + '</b><span>أكلة مصرية</span></div>' +
+    '<div class="ls-item"><b>' + num(24) + '</b><span>عضلة</span></div>' +
+    '<div class="ls-item"><b>' + num(3) + '</b><span>برامج</span></div>' +
   '</div>';
   return '<div class="land">' +
     '<div class="lnav" id="lnav"><span class="lnav-logo">🏋️ تمرين</span>' +
@@ -2613,7 +2623,7 @@ function viewHistory() {
       '<div class="macros">' +
         '<div class="macro"><div class="macro-line"><span>متوسط السعرات</span><b>' + num(st.avg) + '</b></div><div class="bar a"><i style="width:' + (tg && tg.kcal ? Math.min(100, Math.round((st.avg / tg.kcal) * 100)) : 0) + '%"></i></div></div>' +
         '<div class="macro"><div class="macro-line"><span>هدف السعرات</span><b>' + num(tg ? tg.kcal : 0) + '</b></div><div class="bar"><i style="width:100%"></i></div></div>' +
-        '<div class="macro"><div class="macro-line"><span>آخر ٧ أيام</span><b>' + (st.avg >= (tg ? tg.kcal : 0) - 200 ? 'ماشي صح' : 'محتاج أكل أكتر') + '</b></div></div>' +
+        '<div class="macro"><div class="macro-line"><span>آخر ٧ أيام</span><b>' + (!st.avg ? 'لسه مفيش أكل مسجّل' : (st.avg >= (tg ? tg.kcal : 0) - 200 ? 'ماشي صح' : 'محتاج أكل أكتر')) + '</b></div></div>' +
       '</div>' +
     '</div></div>' +
   '</section>' +
@@ -2671,12 +2681,16 @@ function openProfileSheet() {
     '<h3>' + (S.profile ? 'بياناتك وأهدافك' : 'بياناتك') + '</h3>' +
     '<p class="sub">الأرقام دي بتتحسب منها سعراتك وبروتينك. تعدّلها في أي وقت.</p>' +
     '<div class="field"><label>الاسم</label><input id="fName" type="text" value="' + esc(p.name) + '" placeholder="اسمك"></div>' +
+    '<div class="field"><label>جنسك</label><div class="seg" id="segSex2">' +
+      '<button data-action="set-sex2" data-v="m" class="' + (p.sex !== 'f' ? 'on' : '') + '">راجل</button>' +
+      '<button data-action="set-sex2" data-v="f" class="' + (p.sex === 'f' ? 'on' : '') + '">ست</button>' +
+    '</div></div>' +
     '<div class="field-row">' +
-      '<div class="field"><label>الوزن (كجم)</label><input id="fWeight" type="number" inputmode="decimal" value="' + esc(p.weight) + '" placeholder="75"></div>' +
-      '<div class="field"><label>الطول (سم)</label><input id="fHeight" type="number" inputmode="numeric" value="' + esc(p.height) + '" placeholder="175"></div>' +
+      '<div class="field"><label>الوزن (كجم)</label><input id="fWeight" type="number" inputmode="decimal" min="35" max="250" value="' + esc(p.weight) + '" placeholder="75"></div>' +
+      '<div class="field"><label>الطول (سم)</label><input id="fHeight" type="number" inputmode="numeric" min="120" max="220" value="' + esc(p.height) + '" placeholder="175"></div>' +
     '</div>' +
     '<div class="field-row">' +
-      '<div class="field"><label>السن</label><input id="fAge" type="number" inputmode="numeric" value="' + esc(p.age) + '" placeholder="27"></div>' +
+      '<div class="field"><label>السن</label><input id="fAge" type="number" inputmode="numeric" min="13" max="80" value="' + esc(p.age) + '" placeholder="27"></div>' +
       '<div class="field"><label>مستوى الحركة</label><div class="seg" id="segAct">' +
         '<button data-action="set-act" data-v="low" class="' + (p.activity === 'low' ? 'on' : '') + '">خفيف</button>' +
         '<button data-action="set-act" data-v="mid" class="' + (p.activity !== 'low' && p.activity !== 'high' ? 'on' : '') + '">متوسط</button>' +
@@ -2688,6 +2702,7 @@ function openProfileSheet() {
       '<button data-action="set-goal" data-v="cut" class="' + (p.goal === 'cut' ? 'on' : '') + '">تنشيف</button>' +
       '<button data-action="set-goal" data-v="maintain" class="' + (p.goal === 'maintain' ? 'on' : '') + '">ثبات</button>' +
     '</div></div>' +
+    '<p class="note" style="margin:2px 0 8px">التضخيم بيزوّد <b>٣٥٠ سعرة</b> على احتياجك اليومي، التنشيف بينقص <b>٥٠٠ سعرة</b>، والثبات بيمشي على احتياجك بالظبط.</p>' +
     '<div id="targetPreview" style="margin:4px 0 14px"></div>' +
     '<button class="btn primary block" data-action="save-profile">احفظ</button>' +
     (S.profile ? '<div style="height:10px"></div><button class="btn ghost block" data-action="wipe">مسح كل البيانات</button>' : '')
@@ -2705,6 +2720,7 @@ function acctRow(o) {
 
 /* ------------------------- شاشة الحساب (أول دخول) ------------------------- */
 let authMode = 'signup';
+let signupSex = 'm';
 let pendingPremium = false;
 function viewAuth() {
   const su = authMode === 'signup';
@@ -2714,13 +2730,18 @@ function viewAuth() {
       '<h2>تمرين</h2>' +
       '<p>' + (su ? 'اعمل حسابك في ثانية — بياناتك وبرنامجك يتحفظوا، وترجع تلاقيهم زي ما سيبتهم.' : 'ادخل بحسابك وهتلاقي برنامجك وبياناتك زي ما سيبتهم.') + '</p>' +
     '</div>' +
+    '<p class="note trust-line">بياناتك بتتخزن على السيرفر وصاحب التطبيق يقدر يشوفها — <a href="./privacy/" target="_blank" rel="noopener">التفاصيل هنا</a>.</p>' +
     '<div class="auth-tabs">' +
       '<button class="auth-tab' + (su ? ' on' : '') + '" data-action="auth-mode" data-mode="signup">حساب جديد</button>' +
       '<button class="auth-tab' + (!su ? ' on' : '') + '" data-action="auth-mode" data-mode="signin">دخول</button>' +
     '</div>' +
     (su ? '<div class="field"><label>اسمك</label><input id="aName" type="text" autocomplete="name" placeholder="اسمك"></div>' : '') +
-    '<div class="field"><label>اسم المستخدم</label><input id="aUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="username"></div>' +
-    '<div class="field"><label>الباسورد</label><input id="aPass" type="password" dir="ltr" autocomplete="' + (su ? 'new-password' : 'current-password') + '" placeholder="••••••"></div>' +
+    (su ? '<div class="field"><label>جنسك</label><div class="seg" id="segSex">' +
+      '<button data-action="set-sex" data-v="m" class="' + (signupSex !== 'f' ? 'on' : '') + '">راجل</button>' +
+      '<button data-action="set-sex" data-v="f" class="' + (signupSex === 'f' ? 'on' : '') + '">ست</button>' +
+    '</div><p class="note" style="margin:-2px 0 10px">المعادلة اللي بتحسب سعراتك بتفرق بين الراجل والست، عشان كده بنسأل.</p></div>' : '') +
+    '<div class="field"><label>اسم المستخدم</label><input id="aUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="اسم المستخدم"></div>' +
+    '<div class="field"><label>الباسورد</label><input id="aPass" type="password" dir="ltr" autocomplete="' + (su ? 'new-password' : 'current-password') + '" placeholder="٨ حروف على الأقل"></div>' +
     '<p class="note" id="aErr" style="color:var(--fat);display:none"></p>' +
     (su ? '<p class="note legal-line">بإنشاء الحساب أنت موافق على <a href="./privacy/" target="_blank" rel="noopener">سياسة الخصوصية</a> — وزنك وأكلك وتمارينك بيتحفظوا على السيرفر عشان تلاقيهم على أي تليفون.</p>' : '') +
     '<button class="btn primary block" data-action="auth-submit">' + (su ? 'اعمل الحساب' : 'دخول') + '</button>' +
@@ -2741,12 +2762,11 @@ async function authSubmit() {
   const nm = (el('aName') ? el('aName').value.trim() : '');
   const errBox = el('aErr');
   const fail = (msg) => {
-    if (errBox) { errBox.textContent = msg; errBox.style.display = 'block'; }
-    toast(msg);
+    if (errBox) { errBox.textContent = msg; errBox.style.display = 'block'; errBox.scrollIntoView({ block: 'nearest' }); }
   };
   if (u.length < 3) return fail('اسم المستخدم 3 حروف على الأقل');
   if (authMode === 'signup') { const pp = signupModePass(pw); if (pp) return fail(pp); }
-  else if (pw.length < 6) return fail('الباسورد 6 حروف على الأقل');
+  else if (pw.length < 8) return fail('الباسورد ٨ حروف على الأقل');
   const btn = document.querySelector('[data-action="auth-submit"]');
   if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
   try {
@@ -2766,7 +2786,7 @@ async function authSubmit() {
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
     if (signup && res.recovery) { setTimeout(() => showRecoverySheet(res.recovery), 200); }
     if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 400); }
-    if (!S.profile) setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 300);
+    if (!S.profile) setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid', sex: signupSex }; openProfileSheet(); }, 300);
   } catch (e) {
     const map = {
       exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
@@ -2789,15 +2809,19 @@ async function authSubmit() {
 }
 
 let lastRecovery = '';
+let recoveryLock = false;
 function showRecoverySheet(code, note) {
   lastRecovery = code;
+  recoveryLock = true;                       // الشيت مش بيتقفل غير بزر «حفظت الكود»
   openSheet(
-    '<h3>كود استرجاع حسابك</h3>' +
-    '<p class="sub">' + (note || 'ده الكود اللي ترجّع بيه حسابك لو نسيت الباسورد. بيتعرض مرة واحدة بس — احفظه أو صوّره دلوقتي.') + '</p>' +
+    '<h3>خطوة أخيرة: كود الاسترجاع</h3>' +
+    '<p class="sub">' + (note || 'ده الكود اللي ترجّع بيه حسابك لو نسيت الباسورد.') + '</p>' +
+    '<div class="warn-box"><b>⚠️ الكود ده هو الطريقة الوحيدة لاسترجاع حسابك</b>' +
+      '<span>لو ضاع الباسورد ومعاكش الكود، مش هتقدر تدخل على حسابك تاني. صوّره أو احفظه في مكان آمن دلوقتي — مش هيتعرض تاني.</span></div>' +
     '<div class="pay-num" dir="ltr">' + esc(code) + '</div>' +
-    '<button class="link" data-action="copy-rc">انسخ الكود</button>' +
-    '<p class="note" style="margin-top:10px">مش هيتعرض تاني. لو ضاع، كلّم صاحب التطبيق وهو يعملك كود جديد.</p>' +
-    '<button class="btn primary block" data-action="close-sheet">حفظته — يلا نبدأ</button>'
+    '<button class="btn ghost block" data-action="copy-rc">انسخ الكود</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn primary block" data-action="rc-done">حفظت الكود — يلا نبدأ</button>'
   );
 }
 
@@ -2805,10 +2829,12 @@ function openRecoverSheet() {
   openSheet(
     '<h3>نسيت الباسورد</h3>' +
     '<p class="sub">اكتب اسم المستخدم وكود الاسترجاع اللي خدته وقت التسجيل، وبعدها تحط باسورد جديد.</p>' +
-    '<div class="field"><label>اسم المستخدم</label><input id="rcUser" type="text" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="username"></div>' +
-    '<div class="field"><label>كود الاسترجاع</label><input id="rcCode" type="text" dir="ltr" autocapitalize="characters" spellcheck="false" placeholder="TAMR-XXXXX-XXXXX"></div>' +
-    '<div class="field"><label>الباسورد الجديد</label><input id="rcPass" type="password" dir="ltr" placeholder="••••••"></div>' +
+    '<div class="field"><label>اسم المستخدم</label><input id="rcUser" type="text" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="اسم المستخدم"></div>' +
+    '<div class="field"><label>كود الاسترجاع</label><input id="rcCode" type="text" dir="ltr" autocapitalize="characters" spellcheck="false" placeholder="كود الاسترجاع"></div>' +
+    '<div class="field"><label>الباسورد الجديد</label><input id="rcPass" type="password" dir="ltr" placeholder="٨ حروف على الأقل"></div>' +
     '<button class="btn primary block" data-action="recover-submit">غيّر الباسورد</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="open-wa">الكود ضاع؟ كلّمنا على واتساب</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
   );
@@ -2820,7 +2846,7 @@ async function recoverSubmit() {
   const pw = (el('rcPass') ? el('rcPass').value : '');
   if (u.length < 3) { toast('اكتب اسم المستخدم'); return; }
   if (code.length < 8) { toast('اكتب كود الاسترجاع كامل'); return; }
-  if (pw.length < 6) { toast('الباسورد الجديد 6 حروف على الأقل'); return; }
+  if (pw.length < 8) { toast('الباسورد الجديد ٨ حروف على الأقل'); return; }
   try {
     const res = await apiCall('/api/recover', { method: 'POST', body: JSON.stringify({ u: u, code: code, p: pw }) });
     setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '', since: Date.now() });
@@ -2850,9 +2876,11 @@ function openAccountSheet() {
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
       ((session() || {}).owner ? acctRow({ action: 'open-dashboard', title: 'لوحة التحكم', sub: 'المستخدمين والاشتراكات والفلوس' }) : '') +
       ((session() || {}).owner ? acctRow({ action: 'open-requests', title: 'طلبات الاشتراك', sub: 'موافقة على طلبات الدفع' }) : '') +
-      acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مقفول') }) +
+      acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مطفي') }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
+      acctRow({ action: 'open-req-status', title: 'حالة طلب الاشتراك', sub: 'تابع طلبك برقم الطلب' }) +
+      acctRow({ action: 'open-wa', title: 'كلّمنا على واتساب', sub: 'سؤال أو مشكلة أو تفعيل اشتراك' }) +
       acctRow({ action: 'open-privacy', title: 'سياسة الخصوصية', sub: 'بياناتك بتتخزن فين ومين بيشوفها' }) +
     '</div>' +
     '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' +
@@ -2894,10 +2922,12 @@ function openPaySteps(planId) {
     '<div class="pay-steps">' +
       '<div class="ps"><i>1</i><div><b>حوّل ' + p.price + ' ' + CURRENCY + ' على الرقم ده</b>' +
         '<div class="pay-num" dir="ltr">' + esc(VODAFONE_CASH) + '</div>' +
+        '<span class="ps-name">صاحب المحفظة: ' + esc(VODAFONE_NAME) + '</span>' +
         '<button class="link" data-action="copy-vc">انسخ الرقم</button></div></div>' +
       '<div class="ps"><i>2</i><div><b>خد رقم العملية</b><span>هتلاقيه في رسالة التأكيد من فودافون كاش بعد التحويل.</span></div></div>' +
-      '<div class="ps"><i>3</i><div><b>ابعت الطلب تحت</b><span>اكتب الرقم اللي حوّلت منه ورقم العملية، وهنراجع ونفعّل الاشتراك.</span></div></div>' +
+      '<div class="ps"><i>3</i><div><b>ابعت الطلب تحت</b><span>اكتب الرقم اللي حوّلت منه ورقم العملية، وهنراجع ونفعّل الاشتراك خلال ٢٤ ساعة، وتقدر تتابع حالته برقم الطلب اللي هيظهرلك.</span></div></div>' +
     '</div>' +
+    '<p class="note" style="margin:-2px 0 12px">مدة الاشتراك: ' + esc(p.name) + ' — ' + esc(p.note) + '.</p>' +
     '<div class="field"><label>الرقم اللي حوّلت منه</label><input id="rPhone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
     '<div class="field"><label>رقم عملية التحويل</label><input id="rTxn" type="text" dir="ltr" inputmode="numeric" placeholder="من رسالة فودافون كاش"></div>' +
     '<div class="field"><label>ملاحظة (اختياري)</label><input id="rNote" type="text" placeholder="أي تفاصيل تحب تضيفها"></div>' +
@@ -2907,6 +2937,36 @@ function openPaySteps(planId) {
   );
 }
 
+let lastReqId = '';
+function openReqStatus() {
+  openSheet(
+    '<h3>حالة طلب الاشتراك</h3>' +
+    '<p class="sub">اكتب رقم الطلب اللي ظهرلك بعد ما بعت التحويل.</p>' +
+    '<div class="field"><label>رقم الطلب</label><input id="stId" type="text" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="مثال: r1a2b3c4d"></div>' +
+    '<div id="stOut"></div>' +
+    '<button class="btn primary block" data-action="req-status">شوف الحالة</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="open-wa">محتاج مساعدة — كلّمنا</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
+  const i = el('stId');
+  if (i && lastReqId) i.value = lastReqId;
+}
+function paintReqStatus(rec) {
+  const box = el('stOut');
+  if (!box) return;
+  const label = rec.status === 'approved' ? 'اتفعّل ✓' : 'مستني المراجعة';
+  box.innerHTML = '<div class="card" style="margin:10px 0"><div class="kv"><span>الباقة</span><b>' + esc(rec.planName || '') + '</b></div>' +
+    '<div class="kv"><span>المبلغ</span><b>' + num(rec.amount || 0) + ' ' + CURRENCY + '</b></div>' +
+    '<div class="kv"><span>الحالة</span><b>' + esc(label) + '</b></div>' +
+    '<div class="kv"><span>وقت الطلب</span><b>' + esc(agoText(rec.ts)) + '</b></div></div>';
+}
+function waOpen() {
+  const n = (typeof WHATSAPP_NUMBER !== 'undefined' ? String(WHATSAPP_NUMBER) : '').replace(/[^0-9]/g, '');
+  if (!n) { toast('رقم الواتساب لسه مش متظبط — قريب'); return; }
+  window.open('https://wa.me/' + n, '_blank', 'noopener');
+}
 function copyText(txt) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2933,7 +2993,10 @@ function openPremiumRequired(feature) {
     '<div class="lock-big">' + LOCK_SVG + '</div>' +
     '<h3 style="text-align:center">محتاج حساب بريميم</h3>' +
     '<p class="sub" style="text-align:center">' + (feature ? esc(feature) + ' متاح مع بريميم.' : 'المحتوى ده متاح مع بريميم.') + ' سجّل بحساب بريميم وافتحه على طول.</p>' +
-    '<button class="btn primary block" data-action="open-premium-form">سجل بحساب بريميم</button>' +
+    '<div class="pay-amt"><b>' + PLANS[0].price + ' ' + CURRENCY + ' / شهر</b><span>أو كود اشتراك</span></div>' +
+    '<button class="btn primary block" data-action="open-premium-form">شوف الطرق</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="open-wa">كلّمنا على واتساب</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">مش دلوقتي</button>'
   );
@@ -2943,6 +3006,7 @@ function openDeleteSheet() {
   openSheet(
     '<h3>مسح الحساب نهائيًا؟</h3>' +
     '<p class="sub">هيتشال حسابك وكل اللي فيه — برنامجك وأوزانك وأكلك — من السيرفر، وكمان صورك من التليفون. مش هينفع نرجّعها تاني.</p>' +
+    '<p class="note" style="color:var(--fat);margin:0 0 12px">لو مشترك مدفوع، الاشتراك مش بيرجع والفلوس مش بتترد.</p>' +
     '<button class="btn primary block danger" data-action="do-delete">أيوه، امسح كل حاجة</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">لا، خليني</button>'
@@ -2968,7 +3032,10 @@ async function deleteAccount() {
   S = defaultState();
   closeSheet();
   render();
-  toast('اتمسح. حسابك وبياناتك راحوا خلاص.');
+  openSheet('<div class="lock-big">✓</div>' +
+    '<h3 style="text-align:center">حسابك اتمسح</h3>' +
+    '<p class="sub" style="text-align:center">كل بياناتك اتمسحت من السيرفر ومن التليفون — مفيش حاجة بقت محفوظة.</p>' +
+    '<button class="btn primary block" data-action="close-sheet">تمام</button>');
 }
 
 let pendingSet = null;
@@ -3007,6 +3074,7 @@ function readDraft() {
   const base = draftProfile || S.profile || { goal: 'bulk', activity: 'mid' };
   return {
     name: g('fName'), weight: g('fWeight'), height: g('fHeight'), age: g('fAge'),
+    sex: base.sex === 'f' ? 'f' : 'm',
     goal: base.goal || 'bulk', activity: base.activity || 'mid'
   };
 }
@@ -3030,7 +3098,8 @@ document.addEventListener('click', (e) => {
   if (t.tagName === 'A') e.preventDefault();
   const a = t.dataset.action;
 
-  if (a === 'close-sheet') { closeSheet(); return; }
+  if (a === 'close-sheet') { if (recoveryLock) return; closeSheet(); return; }
+  if (a === 'rc-done') { recoveryLock = false; closeSheet(); return; }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
   if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-video', 'demo-day', 'demo-set', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
@@ -3188,13 +3257,33 @@ document.addEventListener('click', (e) => {
     const p = payPlan || PLANS[0];
     if (phone.replace(/[^0-9]/g, '').length < 8) { toast('اكتب رقم المحفظة اللي حوّلت منه'); return; }
     if (txn.replace(/[^0-9A-Za-z]/g, '').length < 4) { toast('اكتب رقم عملية التحويل من رسالة فودافون كاش'); return; }
-    apiCall('/api/request-sub', { method: 'POST', body: JSON.stringify({ phone: phone, note: note, txn: txn, planId: p.id }) }).then(() => {
-      openSheet('<h3>طلبك وصل ✓</h3><p class="sub">باقة ' + p.name + ' — ' + p.price + ' ' + CURRENCY + '. هنراجع التحويل ونفعّل الاشتراك على حسابك، وهتلاقي المميزات مفتوحة أول ما تدخل تاني.</p>' +
-        '<button class="btn primary block" data-action="close-sheet">تمام</button>');
+    apiCall('/api/request-sub', { method: 'POST', body: JSON.stringify({ phone: phone, note: note, txn: txn, planId: p.id }) }).then((res) => {
+      const id = (res && res.request && res.request.id) || '';
+      lastReqId = id;
+      openSheet('<h3>طلبك وصل ✓</h3>' +
+        '<p class="sub">باقة ' + esc(p.name) + ' — ' + p.price + ' ' + CURRENCY + '. هنراجع التحويل ونفعّل الاشتراك خلال ٢٤ ساعة.</p>' +
+        (id ? '<p class="note" style="margin:2px 0 6px">رقم طلبك — احفظه، بيه تشوف حالة طلبك في أي وقت:</p>' +
+          '<div class="pay-num" dir="ltr">' + esc(id) + '</div>' +
+          '<button class="link" data-action="copy-req">انسخ رقم الطلب</button>' : '') +
+        '<div style="height:12px"></div>' +
+        '<button class="btn primary block" data-action="open-req-status">شوف حالة الطلب</button>' +
+        '<div style="height:10px"></div>' +
+        '<button class="btn ghost block" data-action="close-sheet">تمام</button>');
     }).catch((e) => toast(e.code === 'bad_phone' ? 'الرقم مش صح' : 'مش عارف أبعت الطلب دلوقتي'));
     return;
   }
   if (a === 'pick-plan') { openPaySteps(t.dataset.id); return; }
+  if (a === 'open-wa') { waOpen(); return; }
+  if (a === 'copy-req') { copyText(lastReqId); return; }
+  if (a === 'open-req-status') { openReqStatus(); return; }
+  if (a === 'req-status') {
+    const id = (el('stId') ? el('stId').value.trim() : '');
+    if (!id) { toast('اكتب رقم الطلب'); return; }
+    apiCall('/api/req-status', { method: 'POST', body: JSON.stringify({ id: id }) })
+      .then((res) => { lastReqId = id; paintReqStatus(res.request || {}); })
+      .catch((e) => { const b = el('stOut'); if (b) b.innerHTML = '<p class="note" style="color:var(--fat)">' + (e.code === 'not_found' ? 'مفيش طلب بالرقم ده على حسابك' : 'مش عارف أجيب الحالة دلوقتي') + '</p>'; });
+    return;
+  }
   if (a === 'copy-vc') { copyText(VODAFONE_CASH); return; }
   if (a === 'copy-rc') { copyText(lastRecovery); return; }
   if (a === 'open-recover') { openRecoverSheet(); return; }
@@ -3360,6 +3449,18 @@ document.addEventListener('click', (e) => {
     updatePreview();
     return;
   }
+  if (a === 'set-sex') {
+    signupSex = t.dataset.v === 'f' ? 'f' : 'm';
+    document.querySelectorAll('#segSex button').forEach((b) => b.classList.toggle('on', b.dataset.v === signupSex));
+    return;
+  }
+  if (a === 'set-sex2') {
+    const d = readDraft();
+    d.sex = t.dataset.v === 'f' ? 'f' : 'm'; draftProfile = d;
+    document.querySelectorAll('#segSex2 button').forEach((b) => b.classList.toggle('on', b.dataset.v === d.sex));
+    updatePreview();
+    return;
+  }
   if (a === 'set-act') {
     const d = readDraft();
     d.activity = t.dataset.v; draftProfile = d;
@@ -3371,6 +3472,10 @@ document.addEventListener('click', (e) => {
   if (a === 'save-profile') {
     const p = readDraft();
     if (!p.weight || !p.height) { toast('اكتب الوزن والطول'); return; }
+    const w = +p.weight, h = +p.height, ag = +p.age;
+    if (w < 35 || w > 250) { toast('الوزن لازم يكون بين ٣٥ و٢٥٠ كجم'); return; }
+    if (h < 120 || h > 220) { toast('الطول لازم يكون بين ١٢٠ و٢٢٠ سم'); return; }
+    if (p.age && (ag < 13 || ag > 80)) { toast('السن لازم يكون بين ١٣ و٨٠ سنة'); return; }
     S.profile = p; draftProfile = null;
     save(); closeSheet(); render(); toast('تمام، حسبت أهدافك');
     return;
