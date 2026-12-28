@@ -925,7 +925,7 @@ function render() {
       const pa0 = el('btnAnatomy'); if (pa0) pa0.style.display = 'none';
       const pb0 = el('btnProfile'); if (pb0) pb0.style.display = 'none';
       view.innerHTML = viewLanding();
-      initHeroVideo();
+      initLanding();
       return;
     }
     document.body.classList.remove('landing');
@@ -988,10 +988,50 @@ function initHeroVideo() {
   if (heroVideoIO) { try { heroVideoIO.disconnect(); } catch (e) {} }
   heroVideoIO = new IntersectionObserver((entries) => {
     entries.forEach((e) => {
-      if (e.isIntersecting) { load(); try { heroVideoIO.disconnect(); } catch (err) {} }
+      if (e.isIntersecting) load();
+      else { try { v.pause(); } catch (err) {} }   // برة الشاشة: وقّفه (بطارية وبيانات)
     });
   }, { rootMargin: '250px 0px' });
   heroVideoIO.observe(v);
+}
+/* حركة خفيفة عند السكرول + عدّاد الأرقام */
+function countUp(scope) {
+  const items = scope.querySelectorAll('[data-count]');
+  for (let i = 0; i < items.length; i++) {
+    (function (el) {
+      const to = Number(el.dataset.count) || 0;
+      if (!to) { el.textContent = '0'; return; }
+      const t0 = performance.now(), dur = 900;
+      const tick = (t) => {
+        const k = Math.min(1, (t - t0) / dur);
+        el.textContent = num(Math.round(to * (1 - Math.pow(1 - k, 3))));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })(items[i]);
+  }
+}
+let landIO = null;
+function initLanding() {
+  initHeroVideo();
+  paintDemo();
+  const els = document.querySelectorAll('.land .rv');
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!('IntersectionObserver' in window) || calm) {
+    for (let i = 0; i < els.length; i++) { els[i].classList.add('in'); }
+    for (let i = 0; i < els.length; i++) { if (els[i].classList.contains('land-stats')) countUp(els[i]); }
+    return;
+  }
+  if (landIO) { try { landIO.disconnect(); } catch (e) {} }
+  landIO = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('in');
+      if (e.target.classList.contains('land-stats')) countUp(e.target);
+      try { landIO.unobserve(e.target); } catch (err) {}
+    });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.12 });
+  for (let i = 0; i < els.length; i++) landIO.observe(els[i]);
 }
 function openHeroVideo() {
   openSheet(
@@ -1809,6 +1849,72 @@ function plansBlock() {
     '<p class="lp-foot">الأسعار بالجنيه المصري · التشريح وتحليل صور الأكل للمشتركين.</p>' +
   '</div>';
 }
+/* ------------------------- ديمو حي في صفحة التعريف ------------------------- */
+/* بيانات ثابتة جوه الصفحة: مفيش سيرفر ومفيش حساب. */
+const DEMO = {
+  upper: [
+    { n: 'بنش برس بالبار', s: 3, r: '8-10' },
+    { n: 'سحب عالي', s: 3, r: '10-12' },
+    { n: 'كتف أمامي بالدمبل', s: 2, r: '12' }
+  ],
+  lower: [
+    { n: 'سكوات بالبار', s: 3, r: '8-10' },
+    { n: 'رفعة روماني', s: 3, r: '10' },
+    { n: 'سمانة واقف', s: 2, r: '15' }
+  ]
+};
+let demoDay = 'upper';
+let demoDone = {};
+function demoStats() {
+  const list = DEMO[demoDay];
+  const total = list.reduce((a, e) => a + e.s, 0);
+  const done = list.reduce((a, e, i) => a + Math.min(e.s, demoDone[demoDay + ':' + i] || 0), 0);
+  return { total: total, done: done };
+}
+function demoRows() {
+  return DEMO[demoDay].map((ex, i) => {
+    const done = Math.min(ex.s, demoDone[demoDay + ':' + i] || 0);
+    const dots = Array.from({ length: ex.s }, (_, k) => '<i class="' + (k < done ? 'on' : '') + '"></i>').join('');
+    return '<div class="ld-row">' +
+      '<div class="ld-info"><b>' + esc(ex.n) + '</b><span>' + ex.s + ' مجموعات × ' + ex.r + ' عدّة</span><div class="ld-dots">' + dots + '</div></div>' +
+      (done >= ex.s
+        ? '<span class="ld-done">خلصت ✓</span>'
+        : '<button class="ld-btn" data-action="demo-set" data-i="' + i + '">سجّل المجموعة</button>') +
+    '</div>';
+  }).join('');
+}
+function paintDemo() {
+  const body = document.getElementById('demoBody');
+  if (!body) return;
+  const st = demoStats();
+  body.innerHTML = demoRows();
+  const bar = document.querySelector('#demoBar i');
+  if (bar) bar.style.width = Math.round(st.done / st.total * 100) + '%';
+  const cnt = document.getElementById('demoCount');
+  if (cnt) cnt.textContent = num(st.done) + ' / ' + num(st.total) + ' مجموعة';
+  const cta = document.getElementById('demoCta');
+  if (cta) cta.hidden = !(st.done >= st.total);
+  const segs = document.querySelectorAll('[data-action="demo-day"]');
+  for (let i = 0; i < segs.length; i++) segs[i].classList.toggle('on', segs[i].dataset.v === demoDay);
+}
+function demoSection() {
+  const st = demoStats();
+  return '<div class="land-demo rv">' +
+    '<div class="ld-head"><b>جرّب قبل ما تسجل</b><span>تمرين حقيقي من البرنامج — من غير حساب ومن غير ما تسجل حاجة.</span></div>' +
+    '<div class="seg ld-seg">' +
+      '<button data-action="demo-day" data-v="upper" class="' + (demoDay === 'upper' ? 'on' : '') + '">علوي</button>' +
+      '<button data-action="demo-day" data-v="lower" class="' + (demoDay === 'lower' ? 'on' : '') + '">سفلي</button>' +
+    '</div>' +
+    '<div class="ld-card" id="demoBody">' + demoRows() + '</div>' +
+    '<div class="ld-bar" id="demoBar"><i style="width:' + Math.round(st.done / st.total * 100) + '%"></i></div>' +
+    '<div class="ld-foot"><span id="demoCount">' + num(st.done) + ' / ' + num(st.total) + ' مجموعة</span><span>مفيش بيانات بتتحفظ</span></div>' +
+    '<div class="ld-cta" id="demoCta"' + (st.done >= st.total ? '' : ' hidden') + '>' +
+      '<b>سجّل حسابك عشان نحفظ لك ده</b>' +
+      '<button class="btn primary block" data-action="land-enter">اعمل حساب مجاني</button>' +
+    '</div>' +
+  '</div>';
+}
+
 function viewLanding() {
   const si = siteInfo();
   const hero = si.videoId
@@ -1827,20 +1933,30 @@ function viewLanding() {
     ['🔔', 'تذكير التمرين', 'اختار الأيام والوقت، وتحطه في تقويم تليفونك كمان.'],
     ['🫀', 'مجسم العضلات', 'تشريح تفاعلي لكل عضلة وتمارينها — للمشتركين.']
   ].map((f) => '<div class="land-feat"><span class="lf-ic">' + f[0] + '</span><b>' + f[1] + '</b><p>' + f[2] + '</p></div>').join('');
+  const exCount = PROGRAMS ? Object.keys(PROGRAMS).reduce((a, k) => a + (PROGRAMS[k].days || []).reduce((b, d) => b + (d.ex || []).length, 0), 0) : 0;
+  const foodCount = (typeof FOODS !== 'undefined' && FOODS.length) || 0;
+  const stats = '<div class="land-stats rv">' +
+    '<div class="ls-item"><b data-count="' + exCount + '">0</b><span>تمرين</span></div>' +
+    '<div class="ls-item"><b data-count="' + foodCount + '">0</b><span>أكلة مصرية</span></div>' +
+    '<div class="ls-item"><b data-count="24">0</b><span>عضلة</span></div>' +
+    '<div class="ls-item"><b data-count="3">0</b><span>برامج</span></div>' +
+  '</div>';
   return '<div class="land">' +
     '<div class="land-hero">' +
       '<div class="land-logo">🏋️</div>' +
       '<h1>تمرين</h1>' +
       '<p class="land-tag">برنامجك وأكلك ووزنك في مكان واحد — من غير ما تدفع دلوقتي.</p>' +
       hero +
+      stats +
       '<div class="land-cta">' +
         '<button class="btn primary block" data-action="land-enter">ابدأ مجاناً</button>' +
         '<button class="btn ghost block" data-action="land-signin">عندي حساب — دخول</button>' +
       '</div>' +
       plansBlock() +
     '</div>' +
-    '<div class="land-feats">' + feats + '</div>' +
-    '<div class="land-foot"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
+    demoSection() +
+    '<div class="land-feats rv">' + feats + '</div>' +
+    '<div class="land-foot rv"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
   '</div>';
 }
 
@@ -2576,7 +2692,7 @@ document.addEventListener('click', (e) => {
   if (a === 'close-sheet') { closeSheet(); return; }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
-  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-video', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
+  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-video', 'demo-day', 'demo-set', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
     if (a !== 'open-premium-form') { toast('اعمل حساب الأول عشان تستخدم التطبيق'); return; }
   }
 
@@ -2774,6 +2890,14 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'rem-ics') { downloadIcs(); return; }
   if (a === 'open-video') { openHeroVideo(); return; }
+  if (a === 'demo-day') { demoDay = t.dataset.v === 'lower' ? 'lower' : 'upper'; paintDemo(); return; }
+  if (a === 'demo-set') {
+    const di = Number(t.dataset.i) || 0;
+    const ex = DEMO[demoDay][di];
+    if (ex) { const k = demoDay + ':' + di; const cur = demoDone[k] || 0; if (cur < ex.s) demoDone[k] = cur + 1; }
+    paintDemo();
+    return;
+  }
   if (a === 'land-enter') { S.ui.seen = true; S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
   if (a === 'land-signin') { S.ui.seen = true; S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
   if (a === 'open-dashboard') { openDashboard(); return; }
