@@ -2784,9 +2784,15 @@ async function authSubmit() {
     applyServerUser(res.user);
     save(); render();
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
-    if (signup && res.recovery) { setTimeout(() => showRecoverySheet(res.recovery), 200); }
-    if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 400); }
-    if (!S.profile) setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid', sex: signupSex }; openProfileSheet(); }, 300);
+    const needProfile = !S.profile;
+    const openProfileNext = () => { draftProfile = { goal: 'bulk', activity: 'mid', sex: signupSex }; openProfileSheet(); };
+    if (signup && res.recovery) {
+      /* كود الاسترجاع خطوة لوحدها: بنعرضه الأول، وبياناتك بعد ما يقول «حفظت الكود» */
+      setTimeout(() => { showRecoverySheet(res.recovery); profileAfterRc = needProfile ? openProfileNext : null; }, 200);
+    } else if (needProfile) {
+      setTimeout(openProfileNext, 300);
+    }
+    if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 600); }
   } catch (e) {
     const map = {
       exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
@@ -2810,6 +2816,7 @@ async function authSubmit() {
 
 let lastRecovery = '';
 let recoveryLock = false;
+let profileAfterRc = null;
 function showRecoverySheet(code, note) {
   lastRecovery = code;
   recoveryLock = true;                       // الشيت مش بيتقفل غير بزر «حفظت الكود»
@@ -3099,7 +3106,13 @@ document.addEventListener('click', (e) => {
   const a = t.dataset.action;
 
   if (a === 'close-sheet') { if (recoveryLock) return; closeSheet(); return; }
-  if (a === 'rc-done') { recoveryLock = false; closeSheet(); return; }
+  if (a === 'rc-done') {
+    recoveryLock = false;
+    closeSheet();
+    const next = profileAfterRc; profileAfterRc = null;
+    if (next) setTimeout(next, 150);
+    return;
+  }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
   if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-video', 'demo-day', 'demo-set', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {

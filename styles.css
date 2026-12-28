@@ -903,7 +903,7 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 /* ============================================================
    هيرو بالسكرول + تايبوجرافي ضخم + أجواء + ميكرو-إنتراكشنز
    ============================================================ */
-.land{position:relative;z-index:1}
+.land{position:relative;z-index:1;overflow-x:clip}
 #dust{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:.85}
 .sprog{position:fixed;top:0;right:0;width:3px;height:100%;transform:scaleY(0);transform-origin:top;background:linear-gradient(#63c9ff,#c8f751);z-index:45;pointer-events:none}
 .lnav{position:fixed;top:0;left:0;right:0;z-index:44;display:flex;align-items:center;justify-content:space-between;
@@ -937,7 +937,7 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 .th-b{margin:16px 0 0;font-family:'Tajawal',system-ui,sans-serif;font-size:14px;font-style:italic;letter-spacing:.04em;color:var(--muted)}
 
 .land-body{position:relative;z-index:1;padding:0 16px}
-.land-feats,.land-foot{content-visibility:auto;contain-intrinsic-size:auto 320px}
+.land-feats,.land-foot{content-visibility:visible}
 .land-feat,.ld-card{position:relative;overflow:hidden;transition:transform .25s ease}
 .land-feat::after,.ld-card::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s ease;
   background:radial-gradient(200px 200px at var(--mx,50%) var(--my,50%),rgba(200,247,81,.12),transparent 70%)}
