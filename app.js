@@ -2263,6 +2263,7 @@ async function authSubmit() {
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
     /* الحساب اتغير: امسح كل حالة محلية قديمة قبل ما نحط بيانات الحساب الجديد */
     wipeLocalState();
+    clearTimeout(syncTimer);
     S = defaultState();
     setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '', since: Date.now() });
     if (signup) S.legal = { v: 1, at: Date.now() };   // سجل الموافقة على سياسة الخصوصية
@@ -2907,9 +2908,44 @@ el('btnProfile').addEventListener('click', () => { openAccountSheet(); });
 /* ------------------------- PWA ------------------------- */
 el('camInput').addEventListener('change', () => handlePickedPhoto(el('camInput')));
 el('galInput').addEventListener('change', () => handlePickedPhoto(el('galInput')));
+/* تحديث إجباري: التطبيق بيتأكد إنه شغال على آخر نسخة، ولو فيه نسخة أحدث بيعمل ريفريش لوحده.
+   ده مهم على iPhone (التطبيق على الشاشة الرئيسية) لأنه كان بيفضل على نسخة قديمة أيام. */
+const LOADED_VER = ((document.querySelector('script[src*="app.js"]') || {}).src || '');
+function reloadOnce() {
+  try {
+    const last = Number(sessionStorage.getItem('tamreen.reloadAt') || 0);
+    if (Date.now() - last < 60000) return false;   // مانع اللف في حلقة
+    sessionStorage.setItem('tamreen.reloadAt', String(Date.now()));
+  } catch (e) { /* مفيش تخزين */ }
+  location.reload();
+  return true;
+}
+async function checkVersion() {
+  try {
+    const r = await fetch('./index.html?ts=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const t = await r.text();
+    const m = t.match(/app\.js\?v=(\d+)/);
+    const cur = LOADED_VER.match(/v=(\d+)/);
+    if (m && cur && m[1] !== cur[1]) reloadOnce();
+  } catch (e) { /* مفيش نت */ }
+}
 if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let swReloading = false;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+      reg.update().catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || swReloading) return;   // أول تثبيت مش محتاج ريفريش
+        swReloading = true;
+        reloadOnce();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') { reg.update().catch(() => {}); checkVersion(); }
+      });
+      setInterval(() => { reg.update().catch(() => {}); checkVersion(); }, 300000);
+    }).catch(() => {});
   });
 }
 let deferredPrompt = null;
@@ -2918,6 +2954,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 /* أول تشغيل: نفتح بياناتك على طول */
 if (S.ui && S.ui.seen) authMode = 'signin';
 render();
+checkVersion();
 bootSession();
 checkAiServer();
 loadSite();
