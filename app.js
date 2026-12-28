@@ -2039,7 +2039,7 @@ function initTypeReveal() {
 /* طبقة أجواء: جزيئات خفيفة */
 let dustRaf = 0, dustCtx = null, dustParts = [], dustW = 0, dustH = 0;
 function initDust() {
-  const cv = document.getElementById('dust');
+  let cv = document.getElementById('dust');
   if (!cv) return;
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (calm) { cv.style.display = 'none'; return; }
