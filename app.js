@@ -2268,6 +2268,7 @@ function viewAuth() {
     '<button class="btn primary block" data-action="auth-submit">' + (su ? 'اعمل الحساب' : 'دخول') + '</button>' +
     (su ? '' : '<p class="note" style="margin-top:10px;text-align:center"><button class="link" data-action="open-recover">نسيت الباسورد؟</button></p>') +
     '<p class="note" style="margin-top:12px;text-align:center">حسابك بيحفظ البرنامج والتمارين والأكل — على أي تليفون.</p>' +
+    '<p class="note" style="margin-top:6px;text-align:center"><button class="link" data-action="open-video">شوف شرح التطبيق — دقيقة و٢٠ ثانية</button></p>' +
   '</section>';
 }
 
