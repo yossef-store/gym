@@ -1,0 +1,90 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>معاينة ج — تصميم أرقى</title>
+<style>
+@font-face{font-family:Cairo;src:url(../../fonts/Cairo.ttf) format("truetype");font-weight:200 1000;font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;background:#060a0f;color:#f4f7fb;font-family:Cairo,system-ui,sans-serif}
+.wrap{position:relative}
+.sticky{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;
+  padding:74px 20px 26px}
+.blob{position:absolute;border-radius:50%;filter:blur(46px);opacity:.55;z-index:0;pointer-events:none}
+.b1{width:320px;height:320px;background:#1c6bff;top:-90px;right:-70px}
+.b2{width:260px;height:260px;background:#12d6a0;bottom:-60px;left:-80px;opacity:.35}
+.grain{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:.16;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E")}
+.ribbon{position:fixed;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;font-size:13px;font-weight:800;color:#b8ffd9;background:linear-gradient(180deg,rgba(6,10,15,.9),transparent)}
+.tag{position:fixed;top:54px;left:18px;z-index:6;font-size:64px;font-weight:900;line-height:1;color:#8ef2c4;
+  text-shadow:0 12px 44px rgba(20,220,160,.35)}
+.head{position:relative;z-index:2;height:150px;display:flex;flex-direction:column;justify-content:flex-end}
+.kicker{font-size:12px;letter-spacing:.22em;color:#7fe3c0;font-weight:800;margin-bottom:8px;opacity:.9}
+.line{overflow:hidden}
+.line b{display:block;font-size:clamp(30px,10.5vw,46px);font-weight:900;line-height:1.02;letter-spacing:-.03em;
+  transform:translateY(115%);transition:transform .8s cubic-bezier(.16,.9,.2,1)}
+.line b.on{transform:none}
+.stage{position:relative;z-index:2;flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 0}
+.phone{position:relative;width:74%;max-height:100%;aspect-ratio:390/660;border-radius:30px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.16);background:#070c12;
+  box-shadow:0 30px 70px rgba(0,0,0,.7),0 0 0 8px rgba(255,255,255,.03),inset 0 0 0 1px rgba(255,255,255,.04);
+  transform:translateY(0) scale(1)}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.phone .glow{position:absolute;inset:0;background:radial-gradient(80% 50% at 50% 0%,rgba(120,220,255,.18),transparent 60%)}
+.foot{position:relative;z-index:2;height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+.cta{padding:14px 30px;border-radius:999px;font-weight:900;color:#04140f;
+  background:linear-gradient(180deg,#a9ffd8,#3fe0a4);box-shadow:0 12px 34px rgba(63,224,164,.32);
+  opacity:0;transform:translateY(12px);transition:.5s;border:0;font-family:inherit;font-size:16px}
+.cta.on{opacity:1;transform:none}
+.hint{font-size:11px;color:#6f8496;letter-spacing:.14em}
+.spacer{height:280vh}
+</style></head><body>
+<div class="wrap">
+ <div class="sticky">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <div class="head">
+    <div class="kicker">TAMREEN — ٣٦٠°</div>
+    <div class="line"><b id="l1">تدرّب بدقة.</b></div>
+    <div class="line"><b id="l2">كُل بوعي.</b></div>
+  </div>
+  <div class="stage"><div class="phone"><canvas id="cv"></canvas><div class="glow"></div></div></div>
+  <div class="foot"><button class="cta" id="cta">ابدأ مجاناً</button><div class="hint">انزل تشوف</div></div>
+ </div>
+ <div class="spacer"></div>
+</div>
+<div class="grain"></div>
+<div class="ribbon"><span>ج — تصميم أرقى</span><i>معاينة</i></div>
+<div class="tag">ج</div>
+<script>
+const q=new URLSearchParams(location.search);
+const FR=['../../hero/f1.jpg','../../hero/f2.jpg','../../hero/f3.jpg','../../hero/f4.jpg','../../hero/f6.jpg'];
+const imgs=[]; let ready=0;
+FR.forEach((s,i)=>{const im=new Image();im.onload=()=>{ready++;if(i===0)paint(0);};im.src=s;imgs.push(im);});
+const cv=document.getElementById('cv');
+function paint(p){
+  const img=imgs[Math.min(imgs.length-1,Math.round(p*(imgs.length-1)))];
+  if(!img||!img.naturalWidth)return;
+  const dpr=Math.min(2,devicePixelRatio||1), w=cv.clientWidth||300, h=cv.clientHeight||500;
+  if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  const sc=Math.max(w/img.naturalWidth,h/img.naturalHeight);
+  ctx.drawImage(img,(w-img.naturalWidth*sc)/2,(h-img.naturalHeight*sc)/2,img.naturalWidth*sc,img.naturalHeight*sc);
+}
+const l1=document.getElementById('l1'),l2=document.getElementById('l2'),cta=document.getElementById('cta'),
+      ph=document.querySelector('.phone');
+function prog(){const h=document.documentElement.scrollHeight-innerHeight;return h>0?Math.min(1,Math.max(0,scrollY/h)):0;}
+function frame(){
+  const p=prog();
+  paint(p);
+  ph.style.transform='translateY('+(-8*p).toFixed(1)+'px) scale('+(1+p*.04).toFixed(3)+')';
+  l1.classList.toggle('on',p>0.02); l2.classList.toggle('on',p>0.30);
+  cta.classList.toggle('on',p>0.55);
+  requestAnimationFrame(frame);
+}
+frame();
+if(q.get('auto')){const dur=+(q.get('dur')||7000),t0=performance.now();
+  const step=()=>{const k=Math.min(1,(performance.now()-t0)/dur);
+    const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    window.scrollTo(0,e*(document.documentElement.scrollHeight-innerHeight));
+    if(k<1)requestAnimationFrame(step);};
+  requestAnimationFrame(step);}
+</script></body></html>

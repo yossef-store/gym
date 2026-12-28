@@ -1,0 +1,86 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>معاينة أ — مجسم 3D</title>
+<style>
+@font-face{font-family:Cairo;src:url(../../fonts/Cairo.ttf) format("truetype");font-weight:200 1000;font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;background:#05080c;color:#eef3f8;font-family:Cairo,system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+.vig{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 80% at 50% 30%,transparent 30%,rgba(0,0,0,.75) 100%)}
+.ribbon{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;font-size:13px;font-weight:800;letter-spacing:.02em;color:#cfe8ff;
+  background:linear-gradient(180deg,rgba(5,8,12,.85),rgba(5,8,12,0))}
+.ribbon i{font-style:normal;color:#9fd0ff;opacity:.8}
+.tag{position:fixed;top:54px;left:18px;z-index:3;font-size:64px;font-weight:900;line-height:1;color:#7cc4ff;
+  text-shadow:0 10px 40px rgba(60,150,255,.45)}
+.copy{position:fixed;bottom:0;left:0;right:0;z-index:3;padding:0 22px 46px;text-align:right}
+.copy h1{margin:0;font-size:clamp(34px,11vw,52px);font-weight:900;line-height:1.02;letter-spacing:-.02em}
+.copy h1 span{display:block;opacity:0;transform:translateY(26px);transition:opacity .7s,transform .7s}
+.copy h1 span.on{opacity:1;transform:none}
+.copy p{margin:12px 0 0;font-size:15px;color:#9fb3c8;font-weight:600}
+.copy .cta{margin-top:18px;display:inline-block;padding:14px 26px;border-radius:999px;font-weight:800;
+  background:linear-gradient(180deg,#8bd8ff,#4aa8ff);color:#04121f;opacity:0;transform:translateY(10px);transition:.5s}
+.copy .cta.on{opacity:1;transform:none}
+.scroller{height:340vh;position:relative;z-index:2;pointer-events:none}
+</style></head><body>
+<canvas id="c"></canvas><div class="vig"></div>
+<div class="ribbon"><span>أ — مجسم ثلاثي الأبعاد</span><i>معاينة</i></div>
+<div class="tag">أ</div>
+<div class="copy">
+  <h1><span>ابنِ جسمك</span><span>كل كيلو محسوب</span><span>وكل مجموعة مسجّلة</span></h1>
+  <p>برنامج تمرين وأكل في مكان واحد.</p>
+  <div class="cta">ابدأ مجاناً</div>
+</div>
+<div class="scroller"></div>
+<script src="./three.min.js"></script>
+<script>
+const q=new URLSearchParams(location.search);
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x05080c,7,16);
+const camera=new THREE.PerspectiveCamera(38,1,.1,100); camera.position.set(0,.6,7);
+function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',fit); fit();
+scene.add(new THREE.AmbientLight(0x88aacc,.35));
+const key=new THREE.DirectionalLight(0xbfe4ff,2.4); key.position.set(4,6,5); key.castShadow=true;
+key.shadow.mapSize.set(1024,1024); key.shadow.camera.near=1; key.shadow.camera.far=30; scene.add(key);
+const rim=new THREE.PointLight(0x4aa8ff,26,18); rim.position.set(-4,2,-2); scene.add(rim);
+const fill=new THREE.PointLight(0xffd9a0,10,14); fill.position.set(2,-3,3); scene.add(fill);
+const metal=new THREE.MeshStandardMaterial({color:0x9fb6cc,metalness:.95,roughness:.28});
+const dark=new THREE.MeshStandardMaterial({color:0x2a3744,metalness:.7,roughness:.45});
+const glow=new THREE.MeshStandardMaterial({color:0x7cc4ff,metalness:.3,roughness:.25,emissive:0x1a5f9c,emissiveIntensity:.9});
+const db=new THREE.Group();
+const bar=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,3.2,32),metal); bar.rotation.z=Math.PI/2; db.add(bar);
+[-1.55,1.55].forEach(x=>{
+  for(let i=0;i<3;i++){const w=new THREE.Mesh(new THREE.CylinderGeometry(.44-i*.05,.44-i*.05,.24,40),i===1?glow:dark);
+    w.rotation.z=Math.PI/2; w.position.x=x+(x>0?1:-1)*i*.16; w.castShadow=true; db.add(w);}
+});
+db.position.y=.2; db.castShadow=true; scene.add(db);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(7,64),new THREE.MeshStandardMaterial({color:0x0a1017,roughness:.9,metalness:.1}));
+floor.rotation.x=-Math.PI/2; floor.position.y=-1.5; floor.receiveShadow=true; scene.add(floor);
+let mx=0,my=0,tx=0,ty=0;
+addEventListener('pointermove',e=>{tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;});
+const spans=[...document.querySelectorAll('.copy h1 span')], cta=document.querySelector('.copy .cta');
+function prog(){const h=document.documentElement.scrollHeight-innerHeight;return h>0?Math.min(1,Math.max(0,scrollY/h)):0;}
+function loop(){
+  const p=prog();
+  mx+=(tx-mx)*.06; my+=(ty-my)*.06;
+  db.rotation.y=p*Math.PI*2.2+mx*.7;
+  db.rotation.x=-.18+my*.35;
+  db.position.y=.2+Math.sin(p*Math.PI*2)*.12;
+  camera.position.z=7-p*2.6; camera.position.y=.6+my*.4; camera.lookAt(0,.1,0);
+  rim.position.x=-4+p*6;
+  spans.forEach((s,i)=>{s.classList.toggle('on',p>0.06+i*0.22);});
+  cta.classList.toggle('on',p>0.72);
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+loop();
+if(q.get('auto')){const dur=+(q.get('dur')||7000),t0=performance.now();
+  const step=()=>{const k=Math.min(1,(performance.now()-t0)/dur);
+    const e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    window.scrollTo(0,e*(document.documentElement.scrollHeight-innerHeight));
+    if(k<1)requestAnimationFrame(step);};
+  requestAnimationFrame(step);}
+</script></body></html>
