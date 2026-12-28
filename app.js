@@ -2499,7 +2499,7 @@ document.addEventListener('click', (e) => {
   if (a === 'close-sheet') { closeSheet(); return; }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
-  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin'].indexOf(a) === -1) {
+  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
     if (a !== 'open-premium-form') { toast('اعمل حساب الأول عشان تستخدم التطبيق'); return; }
   }
 
