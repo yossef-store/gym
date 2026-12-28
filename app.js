@@ -2730,7 +2730,6 @@ function viewAuth() {
       '<h2>تمرين</h2>' +
       '<p>' + (su ? 'اعمل حسابك في ثانية — بياناتك وبرنامجك يتحفظوا، وترجع تلاقيهم زي ما سيبتهم.' : 'ادخل بحسابك وهتلاقي برنامجك وبياناتك زي ما سيبتهم.') + '</p>' +
     '</div>' +
-    '<p class="note trust-line">بياناتك بتتخزن على السيرفر وصاحب التطبيق يقدر يشوفها — <a href="./privacy/" target="_blank" rel="noopener">التفاصيل هنا</a>.</p>' +
     '<div class="auth-tabs">' +
       '<button class="auth-tab' + (su ? ' on' : '') + '" data-action="auth-mode" data-mode="signup">حساب جديد</button>' +
       '<button class="auth-tab' + (!su ? ' on' : '') + '" data-action="auth-mode" data-mode="signin">دخول</button>' +
