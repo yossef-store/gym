@@ -2764,16 +2764,23 @@ async function authSubmit() {
   const nm = (el('aName') ? el('aName').value.trim() : '');
   const mail = (el('aMail') ? el('aMail').value.trim().toLowerCase() : '');
   const errBox = el('aErr');
-  const fail = (msg) => {
-    if (errBox) { errBox.textContent = msg; errBox.style.display = 'block'; errBox.scrollIntoView({ block: 'nearest' }); }
+  const fail = (msg, fieldId) => {
+    if (errBox) {
+      errBox.textContent = msg;
+      errBox.style.display = 'block';
+      try { errBox.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+    }
+    const f = fieldId && el(fieldId);
+    if (f) { try { f.focus({ preventScroll: true }); } catch (e) {} }
   };
-  if (u.length < 3) return fail('اسم المستخدم 3 حروف على الأقل');
+  if (errBox) { errBox.textContent = ''; errBox.style.display = 'none'; }
+  if (u.length < 3) return fail('اسم المستخدم 3 حروف على الأقل — اكتب ٣ حروف على الأقل', 'aUser');
   if (authMode === 'signup') {
-    if (!mail) return fail('اكتب إيميلك — محتاجينه عشان نبعتلك تحديثات التطبيق');
-    if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(mail)) return fail('الإيميل مش مظبوط — اكتبه زي name@example.com');
-    const pp = signupModePass(pw); if (pp) return fail(pp);
+    if (!mail) return fail('اكتب إيميلك — محتاجينه عشان نبعتلك تحديثات التطبيق', 'aMail');
+    if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(mail)) return fail('الإيميل مش مظبوط — اكتبه زي name@example.com', 'aMail');
+    const pp = signupModePass(pw); if (pp) return fail(pp, 'aPass');
   }
-  else if (pw.length < 8) return fail('الباسورد ٨ حروف على الأقل');
+  else if (pw.length < 8) return fail('الباسورد ٨ حروف على الأقل', 'aPass');
   const btn = document.querySelector('[data-action="auth-submit"]');
   if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
   try {
@@ -3123,6 +3130,15 @@ function updatePreview() {
 }
 
 /* ------------------------- الأحداث ------------------------- */
+/* كل الأكشنز المسموحة قبل تسجيل الدخول: شاشة الدخول/التسجيل والصفحة التعريفية.
+   أي أكشن هنا لازم يشتغل من غير حساب — وإلا المستخدم بياخد توست «اعمل حساب الأول»
+   بدل ما الزرار يعمل اللي مكتوب عليه. */
+const PRE_AUTH_ACTIONS = [
+  'auth-mode', 'auth-submit', 'set-sex',
+  'land-enter', 'land-signin', 'open-video', 'demo-day', 'demo-set',
+  'open-recover', 'recover-submit', 'copy-rc',
+  'open-premium-form', 'close-sheet'
+];
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-action]');
   if (!t) return;
@@ -3139,8 +3155,10 @@ document.addEventListener('click', (e) => {
   }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
-  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-video', 'demo-day', 'demo-set', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
-    if (a !== 'open-premium-form') { toast('اعمل حساب الأول عشان تستخدم التطبيق'); return; }
+  if (!session() && PRE_AUTH_ACTIONS.indexOf(a) === -1) {
+    /* جوّه شاشة التسجيل ممنوع توست عام: أي حاجة هناك لازم ترد برسالة تحت الخانة */
+    if (t.closest('.auth-sec')) return;
+    toast('اعمل حساب الأول عشان تستخدم التطبيق'); return;
   }
 
   if (a === 'add-food') { S.ui.tab = 'food'; render(); setTimeout(() => { const s = el('foodSearch'); if (s) s.focus(); }, 50); return; }
