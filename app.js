@@ -925,6 +925,7 @@ function render() {
       const pa0 = el('btnAnatomy'); if (pa0) pa0.style.display = 'none';
       const pb0 = el('btnProfile'); if (pb0) pb0.style.display = 'none';
       view.innerHTML = viewLanding();
+      initHeroVideo();
       return;
     }
     document.body.classList.remove('landing');
@@ -969,6 +970,37 @@ function render() {
   if (lock) lock.hidden = isPremium();
   save();
   paintPhotos();
+}
+
+/* فيديو صفحة التعريف: مبيتحملش غير لما يقرب من الشاشة، وبيشتغل صامت،
+   ولما حد يدوس عليه بيفتح بالصوت مع أزرار التحكم. */
+let heroVideoIO = null;
+function initHeroVideo() {
+  const v = document.getElementById('heroVid');
+  if (!v || v.dataset.wired) return;
+  v.dataset.wired = '1';
+  const load = () => {
+    if (!v.getAttribute('src') && v.dataset.src) { v.setAttribute('src', v.dataset.src); v.load(); }
+    const p = v.play();
+    if (p && p.catch) p.catch(() => {});
+  };
+  if (!('IntersectionObserver' in window)) { load(); return; }
+  if (heroVideoIO) { try { heroVideoIO.disconnect(); } catch (e) {} }
+  heroVideoIO = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) { load(); try { heroVideoIO.disconnect(); } catch (err) {} }
+    });
+  }, { rootMargin: '250px 0px' });
+  heroVideoIO.observe(v);
+}
+function openHeroVideo() {
+  openSheet(
+    '<h3>شرح التطبيق</h3>' +
+    '<p class="sub">دقيقة و٢٠ ثانية — من التسجيل لأول تمرين، بالصوت.</p>' +
+    '<video class="hero-video-full" src="./video/explainer.mp4" poster="./video/poster.jpg" controls autoplay playsinline preload="metadata"></video>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
 }
 
 function daysLeft(iso) {
@@ -1781,7 +1813,10 @@ function viewLanding() {
   const si = siteInfo();
   const hero = si.videoId
     ? '<div class="land-hero-video"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(si.videoId) + '?rel=0&playsinline=1" title="شرح التطبيق" allowfullscreen></iframe></div>'
-    : '<div class="land-hero-video placeholder"><span class="ph-play">▶</span><span class="ph-txt">فيديو الشرح هيتحط هنا</span></div>';
+    : '<div class="land-hero-video vid">' +
+        '<video id="heroVid" playsinline muted loop preload="none" poster="./video/poster.jpg" data-src="./video/explainer.mp4" aria-label="شرح التطبيق"></video>' +
+        '<button class="vid-sound" data-action="open-video" aria-label="شغّل الشرح بالصوت">🔊 الشرح بالصوت</button>' +
+      '</div>';
   const feats = [
     ['🏋️', 'برنامج تمرين كامل', 'Upper/Lower وArnold وPPL، كل تمرين بصورته وفيديو شرحه ومجموعاته للفشل.'],
     ['📈', 'تسجيل كل مجموعة', 'الوزن والعدّات، وتشوف تقدمك من أسبوع لأسبوع قدامك.'],
@@ -2539,7 +2574,7 @@ document.addEventListener('click', (e) => {
   if (a === 'close-sheet') { closeSheet(); return; }
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
-  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
+  if (!session() && ['auth-mode', 'auth-submit', 'land-enter', 'land-signin', 'open-video', 'open-recover', 'recover-submit', 'copy-rc', 'close-sheet'].indexOf(a) === -1) {
     if (a !== 'open-premium-form') { toast('اعمل حساب الأول عشان تستخدم التطبيق'); return; }
   }
 
@@ -2736,6 +2771,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a === 'rem-ics') { downloadIcs(); return; }
+  if (a === 'open-video') { openHeroVideo(); return; }
   if (a === 'land-enter') { S.ui.seen = true; S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
   if (a === 'land-signin') { S.ui.seen = true; S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
   if (a === 'open-dashboard') { openDashboard(); return; }

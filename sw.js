@@ -1,7 +1,7 @@
 /* تمرين — service worker
    التطبيق بيتخزن على التلفون أول مرة، وبعدها يفتح من غير نت.
    الترتيب: نجرب النت الأول (عشان أي تحديث يوصلك على طول)، ولو مفيش نت نفتح من الكاش. */
-const CACHE = 'tamreen-v66';
+const CACHE = 'tamreen-v67';
 const ASSETS = [
   './',
   './index.html',
@@ -35,6 +35,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // خطوط جوجل وأي حاجة برة: سيبها للنت
+  if (/\.(mp4|webm)$/i.test(url.pathname)) return; // الفيديو مش بيتخزن في الكاش — بيتحمل من النت وقت الحاجة
 
   event.respondWith(
     fetch(req)
