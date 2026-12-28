@@ -1973,6 +1973,7 @@ function initHeroScroll() {
     heroRaf = 0;
     const top = sec.offsetTop, hgt = sec.offsetHeight;
     const p = Math.min(1, Math.max(0, (window.scrollY - top) / Math.max(1, hgt - window.innerHeight)));
+    window.__hd = { y: window.scrollY, top: top, hgt: hgt, ih: window.innerHeight, p: p };
     const fr = Math.round(p * (HERO_FRAMES.length - 1));
     if (fr !== heroLastFrame) { heroLastFrame = fr; heroDraw(p); }
     heroLines(p);
