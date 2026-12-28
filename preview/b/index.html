@@ -24,7 +24,7 @@ html,body{margin:0;background:#04070a;color:#f2f6fa;font-family:Cairo,system-ui,
 .copy p.on{opacity:1}
 .scroller{height:320vh;position:relative;z-index:2}
 </style></head><body>
-<div class="stage"><video id="v" src="../../video/explainer.mp4" poster="../../video/poster.jpg" muted playsinline autoplay loop></video></div>
+<div class="stage"><video id="v" src="../../video/explainer.mp4" poster="../../video/poster.jpg" muted playsinline autoplay loop preload="auto"></video></div>
 <div class="shade"></div>
 <div class="ribbon"><span>ب — فيديو سينمائي</span><i>معاينة</i></div>
 <div class="tag">ب</div>
@@ -38,7 +38,7 @@ html,body{margin:0;background:#04070a;color:#f2f6fa;font-family:Cairo,system-ui,
 <script>
 const q=new URLSearchParams(location.search), v=document.getElementById('v');
 const l1=document.getElementById('l1'),l2=document.getElementById('l2'),l3=document.getElementById('l3'),p1=document.getElementById('p1');
-v.play&&v.play().catch(()=>{});
+v.muted=true;v.play&&v.play().catch(()=>{});v.addEventListener('loadeddata',()=>{v.play().catch(()=>{});});
 function prog(){const h=document.documentElement.scrollHeight-innerHeight;return h>0?Math.min(1,Math.max(0,scrollY/h)):0;}
 function draw(){
   const p=prog();

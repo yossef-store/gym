@@ -39,7 +39,7 @@ const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),anti
 renderer.setPixelRatio(Math.min(2,devicePixelRatio||1));
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x05080c,7,16);
-const camera=new THREE.PerspectiveCamera(38,1,.1,100); camera.position.set(0,.6,7);
+const camera=new THREE.PerspectiveCamera(38,1,.1,100); camera.position.set(0,.7,9.2);
 function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',fit); fit();
 scene.add(new THREE.AmbientLight(0x88aacc,.35));
@@ -56,7 +56,7 @@ const bar=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,3.2,32),metal); bar.
   for(let i=0;i<3;i++){const w=new THREE.Mesh(new THREE.CylinderGeometry(.44-i*.05,.44-i*.05,.24,40),i===1?glow:dark);
     w.rotation.z=Math.PI/2; w.position.x=x+(x>0?1:-1)*i*.16; w.castShadow=true; db.add(w);}
 });
-db.position.y=.2; db.castShadow=true; scene.add(db);
+db.position.y=.2; db.scale.setScalar(.86); db.castShadow=true; scene.add(db);
 const floor=new THREE.Mesh(new THREE.CircleGeometry(7,64),new THREE.MeshStandardMaterial({color:0x0a1017,roughness:.9,metalness:.1}));
 floor.rotation.x=-Math.PI/2; floor.position.y=-1.5; floor.receiveShadow=true; scene.add(floor);
 let mx=0,my=0,tx=0,ty=0;
@@ -69,7 +69,7 @@ function loop(){
   db.rotation.y=p*Math.PI*2.2+mx*.7;
   db.rotation.x=-.18+my*.35;
   db.position.y=.2+Math.sin(p*Math.PI*2)*.12;
-  camera.position.z=7-p*2.6; camera.position.y=.6+my*.4; camera.lookAt(0,.1,0);
+  camera.position.z=9.2-p*2.2; camera.position.y=.7+my*.4; camera.lookAt(0,.1,0);
   rim.position.x=-4+p*6;
   spans.forEach((s,i)=>{s.classList.toggle('on',p>0.06+i*0.22);});
   cta.classList.toggle('on',p>0.72);
