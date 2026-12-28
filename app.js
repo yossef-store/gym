@@ -1815,8 +1815,9 @@ function viewLanding() {
     ? '<div class="land-hero-video"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(si.videoId) + '?rel=0&playsinline=1" title="شرح التطبيق" allowfullscreen></iframe></div>'
     : '<div class="land-hero-video vid">' +
         '<video id="heroVid" playsinline muted loop preload="none" poster="./video/poster.jpg" data-src="./video/explainer.mp4" aria-label="شرح التطبيق"></video>' +
-        '<button class="vid-sound" data-action="open-video" aria-label="شغّل الشرح بالصوت">🔊 الشرح بالصوت</button>' +
-      '</div>';
+        '<button class="vid-tap" data-action="open-video" aria-label="شغّل الشرح بالصوت"></button>' +
+      '</div>' +
+      '<p class="vid-note">🔊 دوس على الفيديو تشوف الشرح بالصوت</p>';
   const feats = [
     ['🏋️', 'برنامج تمرين كامل', 'Upper/Lower وArnold وPPL، كل تمرين بصورته وفيديو شرحه ومجموعاته للفشل.'],
     ['📈', 'تسجيل كل مجموعة', 'الوزن والعدّات، وتشوف تقدمك من أسبوع لأسبوع قدامك.'],
