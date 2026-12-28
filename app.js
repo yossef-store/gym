@@ -963,7 +963,7 @@ function renewBanner() {
   if (!isPremium()) return '';
   const dl = daysLeft((session() || {}).expires);
   if (dl === null || dl > 3) return '';
-  const txt = dl <= 0 ? 'اشتراكك خلص النهاردة' : 'اشتراكك بيخلص بعد ' + dl + (dl === 1 ? ' يوم' : ' يوم');
+  const txt = dl <= 0 ? 'اشتراكك خلص النهاردة' : dl === 1 ? 'اشتراكك بيخلص بكرة' : dl === 2 ? 'اشتراكك بيخلص بعد يومين' : 'اشتراكك بيخلص بعد ' + dl + ' أيام';
   return '<div class="renew-bar"><div><b>' + txt + '</b><span>جدد دلوقتي وافضل شغال من غير ما تقف</span></div>' +
     '<button class="btn primary sm" data-action="open-premium-form">جدد</button></div>';
 }
