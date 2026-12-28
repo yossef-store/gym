@@ -734,6 +734,39 @@ async function apiCall(path, opts) {
   }
   return j;
 }
+/* ------------------------- تبليغ الأخطاء الحقيقية ------------------------- */
+const ERR_SENT = {};
+function reportError(kind, msg, extra) {
+  try {
+    const m = String(msg || '').slice(0, 300);
+    if (!m) return;
+    const k = kind + '|' + m;
+    if (ERR_SENT[k]) return;
+    ERR_SENT[k] = 1;
+    const payload = {
+      kind: kind,
+      msg: m,
+      page: (location.pathname + (location.hash || '')).slice(0, 80),
+      ua: String(navigator.userAgent || '').slice(0, 120)
+    };
+    if (extra) payload.extra = String(extra).slice(0, 120);
+    fetchWithTimeout(AI_PROXY + '/api/err', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify(payload)
+    }, 8000).catch(function () {});
+  } catch (e) {}
+}
+window.addEventListener('error', function (e) {
+  const t = e && e.target;
+  if (t && t.tagName === 'IMG') { reportError('img', 'failed to load: ' + (t.currentSrc || t.src || '')); return; }
+  reportError('error', (e && e.message) || 'unknown', e && e.filename ? e.filename + ':' + e.lineno : '');
+});
+window.addEventListener('unhandledrejection', function (e) {
+  const r = e && e.reason;
+  reportError('promise', (r && (r.message || r.code)) || String(r || 'unknown'));
+});
+
 /* اللي بيتحفظ على السيرفر: كل حاجة ما عدا الصور (بتفضل على الجهاز) */
 function syncPayload() {
   const c = JSON.parse(JSON.stringify(S));
@@ -2225,6 +2258,8 @@ async function openBackups() {
   try {
     S.bk = await apiCall('/api/admin/backups', { method: 'GET' });
   } catch (e) { S.bk = { error: true }; }
+  try { S.errs = (await apiCall('/api/admin/errors', { method: 'GET' })).errors || []; }
+  catch (e) { S.errs = []; }
   render();
 }
 function bkStatusCard() {
@@ -2275,6 +2310,17 @@ function viewBackups() {
             '<em class="chev">‹</em></button>';
         }).join('')
       : '<p class="note">لسه مفيش نسخ. اضغط «نسخة دلوقتي» تعمل أول واحدة.</p>') +
+  '</div>';
+
+  const errs = S.errs || [];
+  html += '<div class="card" style="margin-top:12px">' +
+    '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">أخطاء التطبيق (' + num(errs.length) + ')</h2></div>' +
+    (errs.length
+      ? errs.slice(0, 12).map(function (e) {
+          return '<div class="dash-row" style="cursor:default"><b>' + esc(String(e.msg || '').slice(0, 90)) + '</b>' +
+            '<span>' + esc(e.page || '—') + ' · ' + esc(agoText(e.at)) + (e.n > 1 ? ' · تكرر ' + num(e.n) + ' مرة' : '') + '</span></div>';
+        }).join('')
+      : '<p class="note">مفيش أخطاء مسجّلة.</p>') +
   '</div>';
 
   if (b.last_restore) {
