@@ -1014,6 +1014,10 @@ function countUp(scope) {
 let landIO = null;
 function initLanding() {
   initHeroVideo();
+  initHeroScroll();
+  initTypeReveal();
+  initDust();
+  initMicro();
   paintDemo();
   const els = document.querySelectorAll('.land .rv');
   const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1027,8 +1031,8 @@ function initLanding() {
     entries.forEach((e) => {
       if (!e.isIntersecting) return;
       e.target.classList.add('in');
-      if (e.target.classList.contains('land-stats')) countUp(e.target);
-      try { landIO.unobserve(e.target); } catch (err) {}
+      if (e.target.classList.contains('land-stats')) countUp(e.target);   // كل مرة يدخل الشاشة يعد تاني
+      else { try { landIO.unobserve(e.target); } catch (err) {} }
     });
   }, { rootMargin: '0px 0px -6% 0px', threshold: 0.12 });
   for (let i = 0; i < els.length; i++) landIO.observe(els[i]);
@@ -1915,26 +1919,177 @@ function demoSection() {
   '</div>';
 }
 
+/* ============================================================
+   هيرو بالسكرول: image sequence على canvas + عبارات متغيرة
+   ============================================================ */
+const HERO_FRAMES = ['./hero/f1.jpg', './hero/f2.jpg', './hero/f3.jpg', './hero/f4.jpg', './hero/f5.jpg', './hero/f6.jpg'];
+const HERO_LINES = ['برنامجك جاهز', 'سجّل كل مجموعة', 'شوف تقدمك', 'أكلك محسوب'];
+let heroImgs = [], heroReady = 0, heroRaf = 0, heroLastFrame = -1, heroLastLine = -1;
+
+function heroPreload() {
+  if (heroImgs.length) return;
+  HERO_FRAMES.forEach((src, i) => {
+    const im = new Image();
+    im.onload = () => { heroReady++; if (i === 0) heroDraw(0); };
+    im.src = src;
+    heroImgs.push(im);
+  });
+}
+function heroDraw(p) {
+  const cv = document.getElementById('hsCanvas');
+  if (!cv || !heroImgs.length) return;
+  const img = heroImgs[Math.min(heroImgs.length - 1, Math.max(0, Math.round(p * (heroImgs.length - 1))))];
+  if (!img || !img.naturalWidth) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.clientWidth || 390, h = cv.clientHeight || 600;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const sc = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
+  ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+function heroLines(p) {
+  const wrap = document.getElementById('hsLines');
+  if (!wrap) return;
+  const idx = Math.min(HERO_LINES.length - 1, Math.floor(p * HERO_LINES.length * 0.92));
+  if (idx === heroLastLine) return;
+  heroLastLine = idx;
+  const spans = wrap.querySelectorAll('.hs-line');
+  for (let i = 0; i < spans.length; i++) spans[i].classList.toggle('on', i === idx);
+  const cta = document.getElementById('hsCta');
+  if (cta) cta.classList.toggle('on', p > 0.82);
+}
+function initHeroScroll() {
+  const sec = document.getElementById('hs');
+  if (!sec) return;
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm) { sec.classList.add('calm'); heroPreload(); heroDraw(0); const c = document.getElementById('hsCta'); if (c) c.classList.add('on'); return; }
+  heroPreload();
+  const step = () => {
+    heroRaf = 0;
+    const top = sec.offsetTop, hgt = sec.offsetHeight;
+    const p = Math.min(1, Math.max(0, (window.scrollY - top) / Math.max(1, hgt - window.innerHeight)));
+    const fr = Math.round(p * (HERO_FRAMES.length - 1));
+    if (fr !== heroLastFrame) { heroLastFrame = fr; heroDraw(p); }
+    heroLines(p);
+  };
+  const onScroll = () => { if (!heroRaf) heroRaf = requestAnimationFrame(step); };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  step();
+}
+/* تايبوجرافي ضخم: كل كلمة تظهر لوحدها */
+function initTypeReveal() {
+  const words = document.querySelectorAll('.type-hero .tw');
+  for (let i = 0; i < words.length; i++) words[i].style.transitionDelay = (i * 70) + 'ms';
+  const el2 = document.querySelector('.type-hero');
+  if (!el2 || !('IntersectionObserver' in window)) { for (let i = 0; i < words.length; i++) words[i].classList.add('on'); return; }
+  const io = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) { el2.classList.add('on'); io.disconnect(); } });
+  }, { threshold: 0.25 });
+  io.observe(el2);
+}
+/* طبقة أجواء: جزيئات خفيفة */
+let dustRaf = 0, dustCtx = null, dustParts = [], dustW = 0, dustH = 0;
+function initDust() {
+  const cv = document.getElementById('dust');
+  if (!cv) return;
+  const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (calm) { cv.style.display = 'none'; return; }
+  dustCtx = cv.getContext('2d');
+  const fit = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    dustW = cv.clientWidth || window.innerWidth; dustH = cv.clientHeight || window.innerHeight;
+    cv.width = Math.round(dustW * dpr); cv.height = Math.round(dustH * dpr);
+    dustCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  fit();
+  window.addEventListener('resize', fit, { passive: true });
+  const N = window.innerWidth < 520 ? 46 : 72;
+  dustParts = [];
+  for (let i = 0; i < N; i++) {
+    dustParts.push({ x: Math.random() * dustW, y: Math.random() * dustH, r: 0.6 + Math.random() * 1.8, vy: -0.08 - Math.random() * 0.22, vx: (Math.random() - 0.5) * 0.12, a: 0.05 + Math.random() * 0.10 });
+  }
+  const tick = () => {
+    dustRaf = requestAnimationFrame(tick);
+    if (document.hidden) return;
+    dustCtx.clearRect(0, 0, dustW, dustH);
+    for (let i = 0; i < dustParts.length; i++) {
+      const d = dustParts[i];
+      d.y += d.vy; d.x += d.vx;
+      if (d.y < -6) { d.y = dustH + 6; d.x = Math.random() * dustW; }
+      if (d.x < -6) d.x = dustW + 6; else if (d.x > dustW + 6) d.x = -6;
+      dustCtx.globalAlpha = d.a;
+      dustCtx.fillStyle = '#cfe9ff';
+      dustCtx.beginPath(); dustCtx.arc(d.x, d.y, d.r, 0, 6.2832); dustCtx.fill();
+    }
+    dustCtx.globalAlpha = 1;
+  };
+  tick();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { cancelAnimationFrame(dustRaf); dustRaf = 0; }
+    else if (!dustRaf) tick();
+  });
+}
+/* ميكرو-إنتراكشنز: نافبار زجاج، زرار مغناطيسي، spotlight، شريط تقدم */
+function initMicro() {
+  const bar = document.getElementById('sprog');
+  const nav = document.getElementById('lnav');
+  const onScroll = () => {
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    if (bar) bar.style.transform = 'scaleY(' + (h > 0 ? Math.min(1, window.scrollY / h) : 0) + ')';
+    if (nav) nav.classList.toggle('solid', window.scrollY > 40);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+  const mag = document.querySelectorAll('[data-mag]');
+  for (let i = 0; i < mag.length; i++) {
+    (function (b) {
+      b.addEventListener('mousemove', (e) => {
+        const r = b.getBoundingClientRect();
+        const dx = (e.clientX - (r.left + r.width / 2)) / r.width, dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+        b.style.transform = 'translate(' + (dx * 10).toFixed(1) + 'px,' + (dy * 8).toFixed(1) + 'px)';
+      });
+      b.addEventListener('mouseleave', () => { b.style.transform = ''; });
+    })(mag[i]);
+  }
+  const cards = document.querySelectorAll('.land-feat, .ld-card');
+  for (let i = 0; i < cards.length; i++) {
+    (function (c) {
+      c.addEventListener('mousemove', (e) => {
+        const r = c.getBoundingClientRect();
+        c.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+        c.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+      });
+    })(cards[i]);
+  }
+}
+
 function viewLanding() {
   const si = siteInfo();
-  const hero = si.videoId
-    ? '<div class="land-hero-video"><iframe src="https://www.youtube-nocookie.com/embed/' + esc(si.videoId) + '?rel=0&playsinline=1" title="شرح التطبيق" allowfullscreen></iframe></div>'
-    : '<div class="land-hero-video vid">' +
-        '<video id="heroVid" playsinline muted loop preload="none" poster="./video/poster.jpg" data-src="./video/explainer.mp4" aria-label="شرح التطبيق"></video>' +
-        '<button class="vid-tap" data-action="open-video" aria-label="شغّل الشرح بالصوت"></button>' +
-      '</div>' +
-      '<p class="vid-note">🔊 دوس على الفيديو تشوف الشرح بالصوت</p>';
-  const feats = [
-    ['🏋️', 'برنامج تمرين كامل', 'Upper/Lower وArnold وPPL، كل تمرين بصورته وفيديو شرحه ومجموعاته للفشل.'],
-    ['📈', 'تسجيل كل مجموعة', 'الوزن والعدّات، وتشوف تقدمك من أسبوع لأسبوع قدامك.'],
-    ['📷', 'تحليل صورة الأكل', 'صوّر أكلك والتطبيق يقرا السعرات والبروتين، أو ابنِ وجبتك بنفسك من أكل مصري.'],
-    ['🥗', 'خطة أكل على هدفك', 'خطة يومية بأكل مصري على سعراتك وبروتينك، بضغطة.'],
-    ['📸', 'صور وسجل التقدم', 'وزنك وصورك قبل/بعد، وسجل بكل يوم تمرين.'],
-    ['🔔', 'تذكير التمرين', 'اختار الأيام والوقت، وتحطه في تقويم تليفونك كمان.'],
-    ['🫀', 'مجسم العضلات', 'تشريح تفاعلي لكل عضلة وتمارينها — للمشتركين.']
-  ].map((f) => '<div class="land-feat"><span class="lf-ic">' + f[0] + '</span><b>' + f[1] + '</b><p>' + f[2] + '</p></div>').join('');
   const exCount = PROGRAMS ? Object.keys(PROGRAMS).reduce((a, k) => a + (PROGRAMS[k].days || []).reduce((b, d) => b + (d.ex || []).length, 0), 0) : 0;
   const foodCount = (typeof FOODS !== 'undefined' && FOODS.length) || 0;
+  const heroScroll = '<section class="hs" id="hs">' +
+    '<div class="hs-sticky">' +
+      '<canvas id="hsCanvas"></canvas>' +
+      '<div class="hs-grad"></div>' +
+      '<div class="hs-lines" id="hsLines">' +
+        HERO_LINES.map((l) => '<span class="hs-line">' + esc(l) + '</span>').join('') +
+      '</div>' +
+      '<div class="hs-cta" id="hsCta"><button class="btn primary" data-action="land-enter" data-mag>ابدأ مجاناً</button></div>' +
+      '<div class="hs-hint"><i></i>انزل</div>' +
+    '</div>' +
+  '</section>';
+  const typeHero = '<section class="type-hero">' +
+    '<h2 class="th-a">' +
+      '<span class="tw">تدرّب</span> <span class="tw">بقوة.</span> <span class="tw">كُل</span> <span class="tw">صح.</span>' +
+    '</h2>' +
+    '<p class="th-b">Your program, your food, your weight</p>' +
+  '</section>';
   const stats = '<div class="land-stats rv">' +
     '<div class="ls-item"><b data-count="' + exCount + '">0</b><span>تمرين</span></div>' +
     '<div class="ls-item"><b data-count="' + foodCount + '">0</b><span>أكلة مصرية</span></div>' +
@@ -1942,21 +2097,27 @@ function viewLanding() {
     '<div class="ls-item"><b data-count="3">0</b><span>برامج</span></div>' +
   '</div>';
   return '<div class="land">' +
-    '<div class="land-hero">' +
-      '<div class="land-logo">🏋️</div>' +
-      '<h1>تمرين</h1>' +
-      '<p class="land-tag">برنامجك وأكلك ووزنك في مكان واحد — من غير ما تدفع دلوقتي.</p>' +
-      hero +
+    '<div class="lnav" id="lnav"><span class="lnav-logo">🏋️ تمرين</span>' +
+      '<button class="lnav-btn" data-action="land-enter">ابدأ مجاناً</button></div>' +
+    '<div class="sprog" id="sprog"></div>' +
+    '<canvas id="dust"></canvas>' +
+    heroScroll +
+    typeHero +
+    '<div class="land-body">' +
       stats +
       '<div class="land-cta">' +
-        '<button class="btn primary block" data-action="land-enter">ابدأ مجاناً</button>' +
+        '<button class="btn primary block" data-action="land-enter" data-mag>ابدأ مجاناً</button>' +
         '<button class="btn ghost block" data-action="land-signin">عندي حساب — دخول</button>' +
       '</div>' +
-      plansBlock() +
+      '<div class="land-hero-video vid">' +
+        '<video id="heroVid" playsinline muted loop preload="none" poster="./video/poster.jpg" data-src="./video/explainer.mp4" aria-label="شرح التطبيق"></video>' +
+        '<button class="vid-tap" data-action="open-video" aria-label="شغّل الشرح بالصوت"></button>' +
+      '</div>' +
+      '<p class="vid-note">🔊 دوس على الفيديو تشوف الشرح بالصوت</p>' +
+      liveSection() +
+      '<div class="land-feats rv">' + feats + '</div>' +
+      '<div class="land-foot rv"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
     '</div>' +
-    demoSection() +
-    '<div class="land-feats rv">' + feats + '</div>' +
-    '<div class="land-foot rv"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
   '</div>';
 }
 
