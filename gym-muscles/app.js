@@ -1,5 +1,16 @@
 import { FIG } from './figure.js?v=5';
-import { MUSCLES } from './data.js?v=5';
+import { loadMuscles } from './data.js?v=6';
+
+const MUSCLES = await loadMuscles().catch(() => null);
+if (!MUSCLES || !Object.keys(MUSCLES).length) {
+  document.body.innerHTML = '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center;font-family:Cairo,system-ui,sans-serif;color:#f2f9ff;background:#061020">' +
+    '<div style="font-size:40px">🔒</div>' +
+    '<h1 style="font-size:19px;margin:0">محتاج حساب بريميم</h1>' +
+    '<p style="font-size:13px;color:#bcd2e0;line-height:1.7;max-width:300px;margin:0">التشريح للمشتركين بس. افتحه من جوه التطبيق وانت داخل بحساب مشترك.</p>' +
+    '<a href="../" style="margin-top:8px;padding:13px 22px;border-radius:14px;background:linear-gradient(135deg,#7fd8ff,#5ff0d8);color:#04141c;font-weight:800;text-decoration:none">ارجع للتطبيق</a>' +
+  '</div>';
+  throw new Error('no_access');
+}
 
 const $ = (s, r = document) => r.querySelector(s);
 const stage = $('#stage');

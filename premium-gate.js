@@ -1,27 +1,11 @@
-/* تمرين — بوابة المحتوى المدفوع (بريميم)
-   ⚠️ مهم: ده mock للعرض بس — مش حماية حقيقية.
-   الحالة بتتقرا من localStorage (tamreen.v1 → account.premium) وبتتكتب
-   من التطبيق نفسه، وأي حد يقدر يعدّلها من الـDevTools أو يفتح الصفحة
-   بطريقة تانية. الحماية الحقيقية بتحتاج سيرفر يتحقق من الحساب. */
+/* تمرين — بوابة صفحة التشريح
+   القفل الحقيقي على السيرفر: المحتوى نفسه مش موجود في الصفحة، وبيتجاب من
+   /api/anatomy بتذكرة موقّعة بتتاخد من /api/anatomy-ticket بحساب مشترك.
+   الملف ده بيعرض رسالة «محتاج بريميم» بس لما مفيش تذكرة في اللينك. */
 (function () {
-  var KEY = 'tamreen.v1';
-  var sess = null;
-  try { sess = JSON.parse(localStorage.getItem('tamreen.session') || 'null'); } catch (e) { sess = null; }
-  /* الجلسة مبقتش بتتحفظ على الجهاز، فالتطبيق بيمرّر الاشتراك في الـhash وقت الفتح بس */
-  if (!sess && location.hash) {
-    var hm = /(?:^#|&)prem=([^&]*)/.exec(location.hash);
-    var hn = /(?:^#|&)n=([^&]*)/.exec(location.hash);
-    if (hm) {
-      sess = { tier: decodeURIComponent(hm[1] || 'free'), name: hn ? decodeURIComponent(hn[1] || '') : '' };
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-    }
-  }
-  var state = {};
-  try { state = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state = {}; }
-  var premium = !!(sess && sess.tier === 'premium');
-  var nm = (sess && (sess.name || sess.u)) || (state.profile && state.profile.name) || '';
-  window.TamreenPremium = { active: premium, name: nm };
-  if (premium) return;
+  var hasTicket = /[#&]t=/.test(location.hash || '');
+  window.TamreenPremium = { active: hasTicket };
+  if (hasTicket) return;
 
   var css =
     '#premiumGate{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;' +

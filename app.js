@@ -2513,7 +2513,14 @@ document.addEventListener('click', (e) => {
   if (a === 'open-ai') { if (!isPremium()) { openPremiumRequired('تحليل الأكل بالـAI'); return; } openAiSheet(); return; }
   if (a === 'open-account') { openAccountSheet(); return; }
   if (a === 'open-premium-form') { openPremiumForm(); return; }
-  if (a === 'open-muscles') { if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; } openInTab('./gym-muscles/#prem=' + encodeURIComponent((session() || {}).tier || 'free') + '&n=' + encodeURIComponent(accountName())); return; }
+  if (a === 'open-muscles') {
+    if (!isPremium()) { openPremiumRequired('تشريح التمرين'); return; }
+    toast('بنجهّز التشريح…');
+    apiCall('/api/anatomy-ticket', { method: 'POST', body: JSON.stringify({}) })
+      .then((res) => { if (res && res.ticket) openInTab('./gym-muscles/#t=' + encodeURIComponent(res.ticket)); else toast('مش عارف أفتح التشريح دلوقتي'); })
+      .catch((e) => toast(e && e.code === 'premium' ? 'التشريح للمشتركين بس' : 'مش عارف أفتح التشريح دلوقتي'));
+    return;
+  }
   if (a === 'auth-mode') { authMode = t.dataset.mode; render(); return; }
   if (a === 'auth-submit') { authSubmit(); return; }
   if (a === 'premium-activate') {
