@@ -2320,7 +2320,7 @@ function viewBackups() {
     '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">أخطاء التطبيق (' + num(errs.length) + ')</h2></div>' +
     (errs.length
       ? errs.slice(0, 12).map(function (e) {
-          return '<div class="dash-row" style="cursor:default"><b>' + esc(String(e.msg || '').slice(0, 90)) + '</b>' +
+          return '<div class="err-row"><b dir="ltr">' + esc(String(e.msg || '').slice(0, 90)) + '</b>' +
             '<span>' + esc(e.page || '—') + ' · ' + esc(agoText(e.at)) + (e.n > 1 ? ' · تكرر ' + num(e.n) + ' مرة' : '') + '</span></div>';
         }).join('')
       : '<p class="note">مفيش أخطاء مسجّلة.</p>') +
