@@ -1922,7 +1922,7 @@ function demoSection() {
 /* ============================================================
    هيرو بالسكرول: image sequence على canvas + عبارات متغيرة
    ============================================================ */
-const HERO_FRAMES = ['./hero/f1.jpg?v=2', './hero/f2.jpg?v=2', './hero/f3.jpg?v=2', './hero/f4.jpg?v=2', './hero/f5.jpg?v=2', './hero/f6.jpg?v=2'];
+const HERO_FRAMES = ['./hero/f1.jpg?v=3', './hero/f2.jpg?v=3', './hero/f3.jpg?v=3', './hero/f4.jpg?v=3', './hero/f5.jpg?v=3', './hero/f6.jpg?v=3'];
 const HERO_LINES = ['برنامجك جاهز', 'سجّل كل مجموعة', 'شوف تقدمك', 'أكلك محسوب'];
 let heroImgs = [], heroReady = 0, heroRaf = 0, heroLastFrame = -1, heroLastLine = -1;
 
@@ -2092,13 +2092,14 @@ function viewLanding() {
   const foodCount = (typeof FOODS !== 'undefined' && FOODS.length) || 0;
   const heroScroll = '<section class="hs" id="hs">' +
     '<div class="hs-sticky">' +
-      '<canvas id="hsCanvas"></canvas>' +
-      '<div class="hs-grad"></div>' +
-      '<div class="hs-lines" id="hsLines">' +
+      '<div class="hs-top"><div class="hs-lines" id="hsLines">' +
         HERO_LINES.map((l) => '<span class="hs-line">' + esc(l) + '</span>').join('') +
+      '</div></div>' +
+      '<div class="hs-stage"><div class="hs-phone"><canvas id="hsCanvas"></canvas></div></div>' +
+      '<div class="hs-bottom">' +
+        '<div class="hs-cta" id="hsCta"><button class="btn primary" data-action="land-enter" data-mag>ابدأ مجاناً</button></div>' +
+        '<div class="hs-hint"><i></i>انزل</div>' +
       '</div>' +
-      '<div class="hs-cta" id="hsCta"><button class="btn primary" data-action="land-enter" data-mag>ابدأ مجاناً</button></div>' +
-      '<div class="hs-hint"><i></i>انزل</div>' +
     '</div>' +
   '</section>';
   const typeHero = '<section class="type-hero">' +

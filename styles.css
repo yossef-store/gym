@@ -932,3 +932,18 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 @media (prefers-reduced-motion: reduce){
   .tw,.hs-line,.hs-cta{transition:none!important;opacity:1!important;transform:none!important}
 }
+
+/* ---- hero v78: fixed 3-zone layout (text / phone frame / CTA) ---- */
+.hs-sticky{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  height:100vh;padding:calc(56px + 18px) 0 14px;overflow:hidden}
+.hs-top{flex:0 0 118px;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
+.hs-lines{position:relative;width:100%;height:76px;padding:0 16px;bottom:auto}
+.hs-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;padding:6px 0}
+.hs-phone{position:relative;width:78%;max-height:100%;aspect-ratio:390/690;border-radius:28px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.14);
+  box-shadow:0 26px 60px rgba(0,0,0,.62),0 0 0 7px rgba(255,255,255,.035);background:#070b10}
+.hs-phone #hsCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hs-bottom{flex:0 0 104px;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:relative}
+.hs-cta{position:static;bottom:auto;opacity:0;transform:translateY(12px);transition:opacity .4s,transform .4s;pointer-events:none}
+.hs-cta.on{opacity:1;transform:none;pointer-events:auto}
+.hs-grad{display:none}
