@@ -953,6 +953,20 @@ function render() {
   paintPhotos();
 }
 
+function daysLeft(iso) {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime() - Date.now();
+  if (!ms) return null;
+  return Math.ceil(ms / 86400000);
+}
+function renewBanner() {
+  if (!isPremium()) return '';
+  const dl = daysLeft((session() || {}).expires);
+  if (dl === null || dl > 3) return '';
+  const txt = dl <= 0 ? 'اشتراكك خلص النهاردة' : 'اشتراكك بيخلص بعد ' + dl + (dl === 1 ? ' يوم' : ' يوم');
+  return '<div class="renew-bar"><div><b>' + txt + '</b><span>جدد دلوقتي وافضل شغال من غير ما تقف</span></div>' +
+    '<button class="btn primary sm" data-action="open-premium-form">جدد</button></div>';
+}
 function viewHome() {
   if (!S.profile) return viewWelcome();
   const tg = targets(S.profile);
@@ -964,7 +978,7 @@ function viewHome() {
   const dp = dayProgress(S.program, dayIdx, todayKey());
   const meals = logOf(todayKey()).slice(-3).reverse();
 
-  return '' +
+  return renewBanner() + '' +
   '<section class="hero">' +
     '<div class="hero-top">' +
       '<div class="greet">أهلاً يا ' + esc(S.profile.name || (isPremium() ? accountName() : 'بطل')) + '<strong>' + (pct >= 100 ? 'وصلت هدف النهاردة 💪' : 'فاضل ' + num(Math.max(0, tg.kcal - t.kcal)) + ' سعرة') + '</strong></div>' +
@@ -1818,6 +1832,11 @@ function viewDashboard() {
       '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">آخر المسجلين</h2><button class="link" data-action="dash-all-users">عرض الكل</button></div>' +
       (recent || '<p class="sub">لسه مفيش حد.</p>') +
     '</div>' +
+    '<div class="card" style="margin-top:12px">' +
+      '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">نسخة احتياطية</h2></div>' +
+      '<p class="sub">بتنزّل ملف فيه كل الحسابات وبياناتها وطلبات الاشتراك — احفظه عندك بره السيرفر.</p>' +
+      '<button class="btn primary block" data-action="dash-backup">نزّل نسخة احتياطية</button>' +
+    '</div>' +
     '<div style="height:12px"></div>' +
     '<button class="btn ghost block" data-action="dash-close">رجع للتطبيق</button>' +
   '</section>';
@@ -1837,6 +1856,45 @@ function userKcal(items) {
 function userProtein(items) {
   return (items || []).reduce((a, x) => a + (Number(x.pro) || 0) * (Number(x.qty) || 1), 0);
 }
+async function downloadBackup() {
+  toast('بنجهّز النسخة…');
+  const all = { ts: new Date().toISOString(), users: [], pending: [] };
+  let cursor = '', guard = 0;
+  try {
+    while (guard++ < 40) {
+      const res = await apiCall('/api/admin/backup' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { method: 'GET' });
+      (res.users || []).forEach((u) => all.users.push(u));
+      if (res.pending && res.pending.length) all.pending = res.pending;
+      cursor = res.next_cursor || '';
+      if (!cursor) break;
+    }
+    const blob = new Blob([JSON.stringify(all, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'tamreen-backup-' + todayKey() + '.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    toast('النسخة نزلت (' + all.users.length + ' حساب)');
+  } catch (e) {
+    toast('مش عارف أعمل النسخة دلوقتي');
+  }
+}
+
+async function adminReset(u) {
+  if (!u) return;
+  try {
+    const res = await apiCall('/api/admin/reset', { method: 'POST', body: JSON.stringify({ u: u }) });
+    lastRecovery = res.recovery;
+    openSheet('<h3>كود استرجاع جديد</h3>' +
+      '<p class="sub">ابعت الكود ده لـ ' + esc(u) + ' — هو اللي يستخدمه في «نسيت الباسورد». الكود القديم بطل شغل.</p>' +
+      '<div class="pay-num" dir="ltr">' + esc(res.recovery) + '</div>' +
+      '<button class="link" data-action="copy-rc">انسخ الكود</button>' +
+      '<div style="height:12px"></div><button class="btn primary block" data-action="close-sheet">تمام</button>');
+  } catch (e) {
+    toast('مش عارف أعمل كود جديد دلوقتي');
+  }
+}
+
 async function openUsers() {
   S.ui.tab = 'users'; USERS_LIST = null; closeSheet(); render();
   try {
@@ -1941,7 +1999,8 @@ function viewUser() {
   const sub = '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">اشتراكه</h2></div>' +
     '<div class="kv"><span>الحالة</span><b>' + (u.tier === 'premium' ? 'مشترك ⭐' : 'مجاني') + '</b></div>' +
     '<div class="kv"><span>مفعّل من</span><b>' + esc(fmtDate(u.subscribed)) + '</b></div>' +
-    '<div class="kv"><span>دفع</span><b>' + (Number(u.paid) || 0) + ' ج.م</b></div></div>';
+    '<div class="kv"><span>دفع</span><b>' + (Number(u.paid) || 0) + ' ج.م</b></div>' +
+    '<button class="btn ghost block" style="margin-top:10px" data-action="dash-reset" data-u="' + esc(u.u || '') + '">اعمل كود استرجاع جديد</button></div>';
   const profile = p
     ? '<div class="card" style="margin-top:12px"><div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">بياناته وأهدافه</h2></div>' +
       '<div class="kv"><span>الوزن</span><b>' + esc(String(p.weight || '—')) + ' كجم</b></div>' +
@@ -2149,6 +2208,7 @@ function viewAuth() {
     '<p class="note" id="aErr" style="color:var(--fat);display:none"></p>' +
     (su ? '<p class="note legal-line">بإنشاء الحساب أنت موافق على <a href="./privacy/" target="_blank" rel="noopener">سياسة الخصوصية</a> — وزنك وأكلك وتمارينك بيتحفظوا على السيرفر عشان تلاقيهم على أي تليفون.</p>' : '') +
     '<button class="btn primary block" data-action="auth-submit">' + (su ? 'اعمل الحساب' : 'دخول') + '</button>' +
+    (su ? '' : '<p class="note" style="margin-top:10px;text-align:center"><button class="link" data-action="open-recover">نسيت الباسورد؟</button></p>') +
     '<p class="note" style="margin-top:12px;text-align:center">حسابك بيحفظ البرنامج والتمارين والأكل — على أي تليفون.</p>' +
   '</section>';
 }
@@ -2175,6 +2235,7 @@ async function authSubmit() {
     applyServerUser(res.user);
     save(); render();
     toast(signup ? 'الحساب اتعمل ✓' : 'أهلاً بيك تاني 👋');
+    if (signup && res.recovery) { setTimeout(() => showRecoverySheet(res.recovery), 200); }
     if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 400); }
     if (!S.profile) setTimeout(() => { draftProfile = { goal: 'bulk', activity: 'mid' }; openProfileSheet(); }, 300);
   } catch (e) {
@@ -2190,6 +2251,51 @@ async function authSubmit() {
   } finally {
     const b2 = document.querySelector('[data-action="auth-submit"]');
     if (b2) { b2.disabled = false; b2.textContent = authMode === 'signup' ? 'اعمل الحساب' : 'دخول'; }
+  }
+}
+
+let lastRecovery = '';
+function showRecoverySheet(code, note) {
+  lastRecovery = code;
+  openSheet(
+    '<h3>كود استرجاع حسابك</h3>' +
+    '<p class="sub">' + (note || 'ده الكود اللي ترجّع بيه حسابك لو نسيت الباسورد. بيتعرض مرة واحدة بس — احفظه أو صوّره دلوقتي.') + '</p>' +
+    '<div class="pay-num" dir="ltr">' + esc(code) + '</div>' +
+    '<button class="link" data-action="copy-rc">انسخ الكود</button>' +
+    '<p class="note" style="margin-top:10px">مش هيتعرض تاني. لو ضاع، كلّم صاحب التطبيق وهو يعملك كود جديد.</p>' +
+    '<button class="btn primary block" data-action="close-sheet">حفظته — يلا نبدأ</button>'
+  );
+}
+
+function openRecoverSheet() {
+  openSheet(
+    '<h3>نسيت الباسورد</h3>' +
+    '<p class="sub">اكتب اسم المستخدم وكود الاسترجاع اللي خدته وقت التسجيل، وبعدها تحط باسورد جديد.</p>' +
+    '<div class="field"><label>اسم المستخدم</label><input id="rcUser" type="text" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="username"></div>' +
+    '<div class="field"><label>كود الاسترجاع</label><input id="rcCode" type="text" dir="ltr" autocapitalize="characters" spellcheck="false" placeholder="TAMR-XXXXX-XXXXX"></div>' +
+    '<div class="field"><label>الباسورد الجديد</label><input id="rcPass" type="password" dir="ltr" placeholder="••••••"></div>' +
+    '<button class="btn primary block" data-action="recover-submit">غيّر الباسورد</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+}
+
+async function recoverSubmit() {
+  const u = (el('rcUser') ? el('rcUser').value.trim() : '');
+  const code = (el('rcCode') ? el('rcCode').value.trim() : '');
+  const pw = (el('rcPass') ? el('rcPass').value : '');
+  if (u.length < 3) { toast('اكتب اسم المستخدم'); return; }
+  if (code.length < 8) { toast('اكتب كود الاسترجاع كامل'); return; }
+  if (pw.length < 6) { toast('الباسورد الجديد 6 حروف على الأقل'); return; }
+  try {
+    const res = await apiCall('/api/recover', { method: 'POST', body: JSON.stringify({ u: u, code: code, p: pw }) });
+    setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '', since: Date.now() });
+    applyServerUser(res.user);
+    save(); render();
+    toast('الباسورد اتغير ✓');
+    if (res.recovery) showRecoverySheet(res.recovery, 'الكود القديم اتستخدم وخلص. ده كود جديد لحسابك — احفظه.');
+  } catch (e) {
+    toast(e.code === 'bad_code' ? 'الكود غلط — اتأكد منه' : e.code === 'no_recovery' ? 'الحساب ده مالوش كود استرجاع — كلّم صاحب التطبيق' : 'مش عارف أرجّع الحساب دلوقتي');
   }
 }
 
@@ -2548,6 +2654,11 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'pick-plan') { openPaySteps(t.dataset.id); return; }
   if (a === 'copy-vc') { copyText(VODAFONE_CASH); return; }
+  if (a === 'copy-rc') { copyText(lastRecovery); return; }
+  if (a === 'open-recover') { openRecoverSheet(); return; }
+  if (a === 'recover-submit') { recoverSubmit(); return; }
+  if (a === 'dash-backup') { downloadBackup(); return; }
+  if (a === 'dash-reset') { adminReset(t.dataset.u); return; }
   if (a === 'open-remind') { openRemindSheet(); return; }
   if (a === 'rem-toggle') {
     const r = remind();

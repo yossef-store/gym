@@ -824,3 +824,10 @@ body:has(#restBar) .view{padding-bottom:calc(164px + env(safe-area-inset-bottom)
 
 .pc-price{flex-wrap:wrap;row-gap:2px}
 .pc-price s{flex:1 0 100%;font-size:11.5px;color:#7d8b9c}
+
+/* ===== تنبيه التجديد ===== */
+.renew-bar{display:flex;align-items:center;gap:10px;justify-content:space-between;background:linear-gradient(270deg,rgba(127,216,255,.16),rgba(95,240,216,.08));border:1px solid rgba(127,216,255,.32);border-radius:14px;padding:12px 14px;margin:12px 14px 0}
+.renew-bar div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.renew-bar b{font-size:13px;color:#eaf4ff}
+.renew-bar span{font-size:11px;color:#a9c2d4}
+.renew-bar .btn.sm{white-space:nowrap}
