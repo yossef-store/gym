@@ -2071,6 +2071,15 @@ function initMicro() {
 
 function viewLanding() {
   const si = siteInfo();
+  const feats = [
+    ['🏋️', 'برنامج تمرين كامل', 'Upper/Lower وArnold وPPL، كل تمرين بصورته وفيديو شرحه ومجموعاته للفشل.'],
+    ['📈', 'تسجيل كل مجموعة', 'الوزن والعدّات، وتشوف تقدمك من أسبوع لأسبوع قدامك.'],
+    ['📷', 'تحليل صورة الأكل', 'صوّر أكلك والتطبيق يقرا السعرات والبروتين، أو ابنِ وجبتك بنفسك من أكل مصري.'],
+    ['🥗', 'خطة أكل على هدفك', 'خطة يومية بأكل مصري على سعراتك وبروتينك، بضغطة.'],
+    ['📸', 'صور وسجل التقدم', 'وزنك وصورك قبل/بعد، وسجل بكل يوم تمرين.'],
+    ['🔔', 'تذكير التمرين', 'اختار الأيام والوقت، وتحطه في تقويم تليفونك كمان.'],
+    ['🫀', 'مجسم العضلات', 'تشريح تفاعلي لكل عضلة وتمارينها — للمشتركين.']
+  ].map((f) => '<div class="land-feat"><span class="lf-ic">' + f[0] + '</span><b>' + f[1] + '</b><p>' + f[2] + '</p></div>').join('');
   const exCount = PROGRAMS ? Object.keys(PROGRAMS).reduce((a, k) => a + (PROGRAMS[k].days || []).reduce((b, d) => b + (d.ex || []).length, 0), 0) : 0;
   const foodCount = (typeof FOODS !== 'undefined' && FOODS.length) || 0;
   const heroScroll = '<section class="hs" id="hs">' +
@@ -2114,7 +2123,7 @@ function viewLanding() {
         '<button class="vid-tap" data-action="open-video" aria-label="شغّل الشرح بالصوت"></button>' +
       '</div>' +
       '<p class="vid-note">🔊 دوس على الفيديو تشوف الشرح بالصوت</p>' +
-      liveSection() +
+      demoSection() +
       '<div class="land-feats rv">' + feats + '</div>' +
       '<div class="land-foot rv"><p>البرنامج والحساب مجاناً. التشريح وتحليل الصور للمشتركين.</p></div>' +
     '</div>' +
