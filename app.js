@@ -1922,7 +1922,7 @@ function demoSection() {
 /* ============================================================
    هيرو بالسكرول: image sequence على canvas + عبارات متغيرة
    ============================================================ */
-const HERO_FRAMES = ['./hero/f1.jpg?v=3', './hero/f2.jpg?v=3', './hero/f3.jpg?v=3', './hero/f4.jpg?v=3', './hero/f5.jpg?v=3', './hero/f6.jpg?v=3'];
+const HERO_FRAMES = ['./hero/f1.jpg?v=4', './hero/f2.jpg?v=4', './hero/f3.jpg?v=4', './hero/f4.jpg?v=4', './hero/f5.jpg?v=4', './hero/f6.jpg?v=4'];
 const HERO_LINES = ['برنامجك جاهز', 'سجّل كل مجموعة', 'شوف تقدمك', 'أكلك محسوب'];
 let heroImgs = [], heroReady = 0, heroRaf = 0, heroLastFrame = -1, heroLastLine = -1;
 
