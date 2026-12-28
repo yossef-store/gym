@@ -778,6 +778,7 @@ function syncPayload() {
   return c;
 }
 function applyServerUser(u) {
+  if (u) { S.email = u.email || ''; }
   if (u && u.data) {
     const ui = S.ui;
     S = Object.assign(defaultState(), u.data);
@@ -2735,11 +2736,13 @@ function viewAuth() {
       '<button class="auth-tab' + (!su ? ' on' : '') + '" data-action="auth-mode" data-mode="signin">دخول</button>' +
     '</div>' +
     (su ? '<div class="field"><label>اسمك</label><input id="aName" type="text" autocomplete="name" placeholder="اسمك"></div>' : '') +
+    (su ? '<div class="field"><label>إيميلك</label><input id="aMail" type="email" dir="ltr" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com"></div>' +
+      '<p class="note" style="margin:-2px 0 10px">بنستخدم الإيميل في تحديثات التطبيق وحسابك بس — مش بنبيعه ولا بنبعته لحد.</p>' : '') +
     (su ? '<div class="field"><label>جنسك</label><div class="seg" id="segSex">' +
       '<button data-action="set-sex" data-v="m" class="' + (signupSex !== 'f' ? 'on' : '') + '">راجل</button>' +
       '<button data-action="set-sex" data-v="f" class="' + (signupSex === 'f' ? 'on' : '') + '">ست</button>' +
     '</div><p class="note" style="margin:-2px 0 10px">المعادلة اللي بتحسب سعراتك بتفرق بين الراجل والست، عشان كده بنسأل.</p></div>' : '') +
-    '<div class="field"><label>اسم المستخدم</label><input id="aUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="اسم المستخدم"></div>' +
+    '<div class="field"><label>' + (su ? 'اسم المستخدم' : 'اسم المستخدم أو الإيميل') + '</label><input id="aUser" type="text" dir="ltr" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="' + (su ? 'اسم المستخدم' : 'اسم المستخدم أو الإيميل') + '"></div>' +
     '<div class="field"><label>الباسورد</label><input id="aPass" type="password" dir="ltr" autocomplete="' + (su ? 'new-password' : 'current-password') + '" placeholder="٨ حروف على الأقل"></div>' +
     '<p class="note" id="aErr" style="color:var(--fat);display:none"></p>' +
     (su ? '<p class="note legal-line">بإنشاء الحساب أنت موافق على <a href="./privacy/" target="_blank" rel="noopener">سياسة الخصوصية</a> — وزنك وأكلك وتمارينك بيتحفظوا على السيرفر عشان تلاقيهم على أي تليفون.</p>' : '') +
@@ -2759,12 +2762,17 @@ async function authSubmit() {
   const u = (el('aUser') ? el('aUser').value.trim() : '');
   const pw = (el('aPass') ? el('aPass').value : '');
   const nm = (el('aName') ? el('aName').value.trim() : '');
+  const mail = (el('aMail') ? el('aMail').value.trim().toLowerCase() : '');
   const errBox = el('aErr');
   const fail = (msg) => {
     if (errBox) { errBox.textContent = msg; errBox.style.display = 'block'; errBox.scrollIntoView({ block: 'nearest' }); }
   };
   if (u.length < 3) return fail('اسم المستخدم 3 حروف على الأقل');
-  if (authMode === 'signup') { const pp = signupModePass(pw); if (pp) return fail(pp); }
+  if (authMode === 'signup') {
+    if (!mail) return fail('اكتب إيميلك — محتاجينه عشان نبعتلك تحديثات التطبيق');
+    if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(mail)) return fail('الإيميل مش مظبوط — اكتبه زي name@example.com');
+    const pp = signupModePass(pw); if (pp) return fail(pp);
+  }
   else if (pw.length < 8) return fail('الباسورد ٨ حروف على الأقل');
   const btn = document.querySelector('[data-action="auth-submit"]');
   if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
@@ -2772,7 +2780,7 @@ async function authSubmit() {
     const signup = authMode === 'signup';
     /* مفيش رفع لأي بيانات محلية وقت التسجيل: الحساب الجديد بيبدأ فاضي،
        والبيانات بتيجي من السيرفر بس بعد الدخول. */
-    const payload = signup ? { u: u, p: pw, name: nm } : { u: u, p: pw };
+    const payload = signup ? { u: u, p: pw, name: nm, email: mail } : { u: u, p: pw };
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
     /* الحساب اتغير: امسح كل حالة محلية قديمة قبل ما نحط بيانات الحساب الجديد */
     wipeLocalState();
@@ -2795,6 +2803,9 @@ async function authSubmit() {
   } catch (e) {
     const map = {
       exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
+      need_email: 'اكتب إيميلك — محتاجينه عشان نبعتلك تحديثات التطبيق',
+      bad_email: 'الإيميل مش مظبوط — اكتبه زي name@example.com',
+      email_taken: 'الإيميل ده متسجل بحساب تاني — استخدم إيميل تاني أو ادخل بحسابك',
       bad_credentials: 'اليوزر أو الباسورد غلط',
       locked: 'حاولت كتير — استنى ١٥ دقيقة وجرّب تاني',
       bad_pass: 'الباسورد ٨ حروف على الأقل وفيه حرف ورقم',
@@ -2881,6 +2892,7 @@ function openAccountSheet() {
         ? '<div class="acct-row prime"><span class="acct-txt"><b>حساب بريميم مفعّل</b><span>التشريح وتحليل الأكل بالـAI مفتوحين' + ((session() || {}).expires ? ' · لحد ' + fmtDate(session().expires) : '') + '</span></span><span class="acct-ok">✓</span></div>'
         : acctRow({ action: 'open-premium-form', prime: true, title: '⭐ سجل بحساب بريميم', sub: 'يفتح التشريح وتحليل الأكل بالـAI' })) +
       acctRow({ action: 'edit-profile', title: 'بياناتك وأهدافك', sub: 'الوزن والطول والهدف' }) +
+      (!(S.email || '') ? acctRow({ action: 'open-set-email', title: 'ضيف إيميلك', sub: 'عشان نبعتلك تحديثات التطبيق (اختياري)' }) : '') +
       ((session() || {}).owner ? acctRow({ action: 'open-dashboard', title: 'لوحة التحكم', sub: 'المستخدمين والاشتراكات والفلوس' }) : '') +
       ((session() || {}).owner ? acctRow({ action: 'open-requests', title: 'طلبات الاشتراك', sub: 'موافقة على طلبات الدفع' }) : '') +
       acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مطفي') }) +
@@ -2944,6 +2956,18 @@ function openPaySteps(planId) {
   );
 }
 
+function openSetEmailSheet() {
+  openSheet(
+    '<h3>ضيف إيميلك</h3>' +
+    '<p class="sub">بنستخدم الإيميل في تحديثات التطبيق وحسابك بس. لو مضفتهوش، حسابك شغال عادي — ده اختياري.</p>' +
+    '<div class="field"><label>إيميلك</label><input id="seMail" type="email" dir="ltr" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="name@example.com" value="' + esc(S.email || '') + '"></div>' +
+    '<p class="note" id="seErr" style="color:var(--fat);display:none"></p>' +
+    '<button class="btn primary block" data-action="set-email">احفظ الإيميل</button>' +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="close-sheet">إلغاء</button>'
+  );
+  setTimeout(() => { const i = el('seMail'); if (i) i.focus(); }, 120);
+}
 let lastReqId = '';
 function openReqStatus() {
   openSheet(
@@ -3287,6 +3311,18 @@ document.addEventListener('click', (e) => {
   }
   if (a === 'pick-plan') { openPaySteps(t.dataset.id); return; }
   if (a === 'open-wa') { waOpen(); return; }
+  if (a === 'open-set-email') { openSetEmailSheet(); return; }
+  if (a === 'set-email') {
+    const mail = (el('seMail') ? el('seMail').value.trim().toLowerCase() : '');
+    const box = el('seErr');
+    const bad = (m) => { if (box) { box.textContent = m; box.style.display = 'block'; } };
+    if (!mail) { bad('اكتب إيميلك'); return; }
+    if (!/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(mail)) { bad('الإيميل مش مظبوط — اكتبه زي name@example.com'); return; }
+    apiCall('/api/set-email', { method: 'POST', body: JSON.stringify({ email: mail }) })
+      .then((res) => { S.email = (res && res.user && res.user.email) || mail; save(); closeSheet(); render(); toast('الإيميل اتحفظ ✓'); })
+      .catch((e) => bad(e.code === 'email_taken' ? 'الإيميل ده متسجل بحساب تاني' : 'مش عارف أحفظ الإيميل دلوقتي'));
+    return;
+  }
   if (a === 'copy-req') { copyText(lastReqId); return; }
   if (a === 'open-req-status') { openReqStatus(); return; }
   if (a === 'req-status') {
