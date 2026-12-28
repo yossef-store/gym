@@ -970,6 +970,12 @@ function render() {
     const pa = el('btnAnatomy'); if (pa) pa.style.display = 'none';
     const pb = el('btnProfile'); if (pb) pb.style.display = 'none';
     const bs = el('brandSub'); if (bs) bs.textContent = 'حسابك يبدأ من هنا';
+    if (pendingVerify) {
+      const bs2 = el('brandSub'); if (bs2) bs2.textContent = 'خطوة واحدة كمان';
+      view.innerHTML = viewVerify();
+      document.querySelectorAll('.tab').forEach((b) => b.classList.remove('is-active'));
+      return;
+    }
     view.innerHTML = viewAuth();
     document.querySelectorAll('.tab').forEach((b) => b.classList.remove('is-active'));
     return;
@@ -2789,6 +2795,15 @@ async function authSubmit() {
        والبيانات بتيجي من السيرفر بس بعد الدخول. */
     const payload = signup ? { u: u, p: pw, name: nm, email: mail } : { u: u, p: pw };
     const res = await apiCall(signup ? '/api/signup' : '/api/signin', { method: 'POST', body: JSON.stringify(payload) });
+    /* التسجيل الجديد مابيتفعّلش غير بكود على الإيميل */
+    if (signup && res && res.need_verify) {
+      pendingVerify = { u: res.u, email: res.email_masked || maskEmail(mail) };
+      resendUntil = Date.now() + 45000;
+      render();
+      startResendTimer();
+      toast(res.resent ? 'بعتنالك كود جديد على إيميلك' : 'بعتنا كود ٦ أرقام على إيميلك');
+      return;
+    }
     /* الحساب اتغير: امسح كل حالة محلية قديمة قبل ما نحط بيانات الحساب الجديد */
     wipeLocalState();
     clearTimeout(syncTimer);
@@ -2808,8 +2823,27 @@ async function authSubmit() {
     }
     if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 600); }
   } catch (e) {
+    if (e.code === 'pending_exists') {
+      pendingVerify = { u: u, email: maskEmail(mail) };
+      resendUntil = Date.now() + 45000;
+      render();
+      startResendTimer();
+      toast('بعتنا كود جديد على إيميلك');
+      return;
+    }
+    if (e.code === 'not_verified') {
+      pendingVerify = { u: u, email: maskEmail(mail) || 'إيميلك' };
+      render();
+      toast('حسابك مستني تأكيد الإيميل');
+      return;
+    }
     const map = {
       exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
+      pending_exists: 'فيه حساب مستني تأكيد الإيميل بالاسم ده — بعتنالك كود جديد',
+      email_pending: 'الإيميل ده مستني تأكيد على اسم مستخدم تاني — افتح الإيميل وأكد، أو استخدم إيميل تاني',
+      not_verified: 'حسابك لسه مش متفعل — اكتب الكود اللي بعتناه على إيميلك',
+      mail_fail: 'مش قادرين نبعت كود التفعيل دلوقتي — جرّب تاني بعد شوية',
+      code_rate: 'بعتنا أكواد كتير على الإيميل ده — استنى ساعة وجرّب',
       need_email: 'اكتب إيميلك — محتاجينه عشان نبعتلك تحديثات التطبيق',
       bad_email: 'الإيميل مش مظبوط — اكتبه زي name@example.com',
       email_taken: 'الإيميل ده متسجل بحساب تاني — استخدم إيميل تاني أو ادخل بحسابك',
@@ -2830,6 +2864,128 @@ async function authSubmit() {
     const b2 = document.querySelector('[data-action="auth-submit"]');
     if (b2) { b2.disabled = false; b2.textContent = authMode === 'signup' ? 'اعمل الحساب' : 'دخول'; }
   }
+}
+
+/* ------------------------- تأكيد الإيميل بكود ------------------------- */
+let pendingVerify = null;      // { u, email } — التسجيل اللي مستني الكود
+let verifyBusy = false;
+let resendUntil = 0;
+let resendTimer = null;
+function maskEmail(e) {
+  const s = String(e || '').trim().toLowerCase();
+  const at = s.indexOf('@');
+  if (at < 1) return s;
+  const nm = s.slice(0, at), dom = s.slice(at + 1);
+  return nm.slice(0, Math.min(2, nm.length)) + '***@' + dom;
+}
+function viewVerify() {
+  const pv = pendingVerify || {};
+  const wait = Math.max(0, Math.ceil((resendUntil - Date.now()) / 1000));
+  return '<section class="section auth-sec">' +
+    '<div class="auth-head">' +
+      '<div class="auth-logo">📩</div>' +
+      '<h2>أكد إيميلك</h2>' +
+      '<p>بعتنا كود ٦ أرقام على <b dir="ltr">' + esc(pv.email || '') + '</b> — اكتبه تحت عشان نفعّل حسابك.</p>' +
+    '</div>' +
+    '<div class="field"><label>كود التفعيل</label>' +
+      '<input id="vCode" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;font-size:24px;letter-spacing:8px;font-weight:700">' +
+    '</div>' +
+    '<p class="note" id="vErr" style="color:var(--fat);display:none"></p>' +
+    '<button class="btn primary block" data-action="verify-submit">أكد الحساب</button>' +
+    '<p class="note" style="margin-top:12px;text-align:center"><button class="link" id="vResend" data-action="verify-resend"' + (wait > 0 ? ' disabled' : '') + '>' + (wait > 0 ? 'ابعت تاني بعد ' + wait + ' ث' : 'ابعت الكود تاني') + '</button></p>' +
+    '<p class="note" style="margin-top:6px;text-align:center"><button class="link" data-action="verify-back">غيّر الإيميل أو البيانات</button></p>' +
+    '<p class="note" style="margin-top:14px;text-align:center">الكود صالح ١٠ دقايق. لو مش لاقيه في الوارد، بص في السبام.</p>' +
+  '</section>';
+}
+function startResendTimer() {
+  clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    const b = el('vResend');
+    if (!b) { clearInterval(resendTimer); return; }
+    const left = Math.ceil((resendUntil - Date.now()) / 1000);
+    if (left > 0) { b.disabled = true; b.textContent = 'ابعت تاني بعد ' + left + ' ث'; }
+    else { b.disabled = false; b.textContent = 'ابعت الكود تاني'; clearInterval(resendTimer); }
+  }, 1000);
+}
+function afterAuthOk(res) {
+  wipeLocalState();
+  clearTimeout(syncTimer);
+  S = defaultState();
+  setSession({ token: res.token, u: res.user.u, name: res.user.name, tier: res.user.tier || 'free', owner: !!res.user.owner, expires: res.user.expires || '', since: Date.now() });
+  S.legal = { v: 1, at: Date.now() };   // سجل الموافقة على سياسة الخصوصية
+  applyServerUser(res.user);
+  save(); render();
+  const needProfile = !S.profile;
+  const openProfileNext = () => { draftProfile = { goal: 'bulk', activity: 'mid', sex: signupSex }; openProfileSheet(); };
+  if (res.recovery) {
+    setTimeout(() => { showRecoverySheet(res.recovery); profileAfterRc = needProfile ? openProfileNext : null; }, 200);
+  } else if (needProfile) {
+    setTimeout(openProfileNext, 300);
+  }
+  if (pendingPremium) { pendingPremium = false; setTimeout(() => openPremiumForm(), 600); }
+}
+async function verifySubmit() {
+  if (verifyBusy || !pendingVerify) return;
+  const inp = el('vCode');
+  const code = (inp ? inp.value : '').replace(/[^0-9]/g, '');
+  const errBox = el('vErr');
+  const fail = (m) => {
+    if (errBox) { errBox.textContent = m; errBox.style.display = 'block'; errBox.scrollIntoView({ block: 'nearest' }); }
+  };
+  if (code.length !== 6) return fail('اكتب الـ٦ أرقام كلهم');
+  const btn = document.querySelector('[data-action="verify-submit"]');
+  verifyBusy = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'بنتأكد…'; }
+  try {
+    const res = await apiCall('/api/verify', { method: 'POST', body: JSON.stringify({ u: pendingVerify.u, code: code }) });
+    pendingVerify = null;
+    resendUntil = 0;
+    clearInterval(resendTimer);
+    afterAuthOk(res);
+    toast('حسابك اتفعّل ✓ أهلاً بيك');
+  } catch (e) {
+    const c = e.code || '';
+    const map = {
+      code_wrong: 'الكود غلط — اتأكد من الأرقام وجرّب تاني',
+      bad_code: 'اكتب الـ٦ أرقام كلهم',
+      code_expired: 'الكود انتهى وقته — اضغط «ابعت الكود تاني»',
+      code_tries: 'جرّبت ٣ مرات — اضغط «ابعت الكود تاني» عشان يوصلك كود جديد',
+      code_rate: 'بعتنا أكواد كتير على الإيميل ده — استنى ساعة وجرّب',
+      no_pending: 'التسجيل ده انتهى — اعمل الحساب من الأول',
+      email_taken: 'الإيميل ده اتسجل بحساب تاني',
+      exists: 'الاسم ده متاخد — اعمل حساب باسم تاني',
+      burst: 'محاولات كتير — استنى دقيقة وجرّب',
+      mail_fail: 'مش قادرين نبعت الإيميل دلوقتي — جرّب تاني بعد شوية'
+    };
+    fail(map[c] || 'مش عارف أتأكد من الكود دلوقتي — اتأكد من النت وجرّب تاني');
+  } finally {
+    verifyBusy = false;
+    const b2 = document.querySelector('[data-action="verify-submit"]');
+    if (b2) { b2.disabled = false; b2.textContent = 'أكد الحساب'; }
+  }
+}
+async function verifyResend() {
+  if (!pendingVerify) return;
+  if (Date.now() < resendUntil) return;
+  const btn = el('vResend');
+  if (btn) { btn.disabled = true; btn.textContent = 'بنبعت…'; }
+  try {
+    await apiCall('/api/resend', { method: 'POST', body: JSON.stringify({ u: pendingVerify.u }) });
+    resendUntil = Date.now() + 60000;
+    toast('بعتنا كود جديد على إيميلك');
+  } catch (e) {
+    const c = e.code || '';
+    const map = {
+      too_soon: 'استنى شوية قبل ما تطلب كود تاني',
+      code_rate: 'بعتنا أكواد كتير — استنى ساعة وجرّب',
+      no_pending: 'التسجيل ده انتهى — اعمل الحساب من الأول',
+      mail_fail: 'مش قادرين نبعت دلوقتي — جرّب بعد شوية',
+      burst: 'محاولات كتير — استنى دقيقة'
+    };
+    toast(map[c] || 'مش عارف أبعت الكود دلوقتي');
+    if (c === 'too_soon' || c === 'burst') resendUntil = Date.now() + 30000;
+  }
+  startResendTimer();
 }
 
 let lastRecovery = '';
@@ -3130,11 +3286,12 @@ function updatePreview() {
 }
 
 /* ------------------------- الأحداث ------------------------- */
-/* كل الأكشنز المسموحة قبل تسجيل الدخول: شاشة الدخول/التسجيل والصفحة التعريفية.
+/* كل الأكشنز المسموحة قبل تسجيل الدخول: شاشة الدخول/التسجيل/تأكيد الإيميل والصفحة التعريفية.
    أي أكشن هنا لازم يشتغل من غير حساب — وإلا المستخدم بياخد توست «اعمل حساب الأول»
    بدل ما الزرار يعمل اللي مكتوب عليه. */
 const PRE_AUTH_ACTIONS = [
   'auth-mode', 'auth-submit', 'set-sex',
+  'verify-submit', 'verify-resend', 'verify-back',
   'land-enter', 'land-signin', 'open-video', 'demo-day', 'demo-set',
   'open-recover', 'recover-submit', 'copy-rc',
   'open-premium-form', 'close-sheet'
@@ -3156,7 +3313,7 @@ document.addEventListener('click', (e) => {
 
   // من غير حساب: الأكشنز المسموحة بس (تسجيل/دخول/تبديل الشاشة)
   if (!session() && PRE_AUTH_ACTIONS.indexOf(a) === -1) {
-    /* جوّه شاشة التسجيل ممنوع توست عام: أي حاجة هناك لازم ترد برسالة تحت الخانة */
+    /* جوّه شاشة التسجيل/التأكيد ممنوع توست عام: أي حاجة هناك لازم ترد برسالة مفهومة */
     if (t.closest('.auth-sec')) return;
     toast('اعمل حساب الأول عشان تستخدم التطبيق'); return;
   }
@@ -3395,6 +3552,9 @@ document.addEventListener('click', (e) => {
     paintDemo();
     return;
   }
+  if (a === 'verify-submit') { verifySubmit(); return; }
+  if (a === 'verify-resend') { verifyResend(); return; }
+  if (a === 'verify-back') { pendingVerify = null; resendUntil = 0; clearInterval(resendTimer); authMode = 'signup'; render(); return; }
   if (a === 'land-enter') { S.ui.seen = true; S.ui.entered = true; authMode = 'signup'; save(); render(); return; }
   if (a === 'land-signin') { S.ui.seen = true; S.ui.entered = true; authMode = 'signin'; save(); render(); return; }
   if (a === 'open-dashboard') { openDashboard(); return; }
