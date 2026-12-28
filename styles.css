@@ -831,3 +831,17 @@ body:has(#restBar) .view{padding-bottom:calc(164px + env(safe-area-inset-bottom)
 .renew-bar b{font-size:13px;color:#eaf4ff}
 .renew-bar span{font-size:11px;color:#a9c2d4}
 .renew-bar .btn.sm{white-space:nowrap}
+
+/* ============================================================
+   منع الزوم التلقائي في iOS:
+   سفاري بيعمل زوم لأي input/select/textarea خطه أصغر من 16px،
+   وبيكبر الصفحة لو دُست مرتين على زرار. الحل: 16px لكل الحقول
+   و touch-action: manipulation لكل الأزرار القابلة للتكرار.
+   ============================================================ */
+html { -webkit-text-size-adjust: 100%; }
+input, select, textarea { font-size: 16px; }
+@media (max-width: 520px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .auth-tab,
+.set-row, .kg-step, .stepper button, .qty button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
