@@ -819,3 +819,5 @@ body:has(#restBar) .view{padding-bottom:calc(164px + env(safe-area-inset-bottom)
 .price-mini b{font-size:13px;color:#a8e8ff;white-space:nowrap}
 .price-mini span{font-size:11px;color:#a9c2d4}
 .req-meta{font-size:11.5px;color:#a8e8ff;margin-top:4px}
+
+.pc-note s{color:#7d8b9c;font-size:11px}

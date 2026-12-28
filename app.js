@@ -1738,8 +1738,8 @@ function plansBlock() {
     '<div class="lp-launch">🎉 عرض إطلاق لأول ١٠٠ مشترك</div>' +
     '<div class="plan-card hot">' +
       '<div class="pc-top"><b>' + m.name + '</b><span class="pc-badge">عرض الإطلاق</span></div>' +
-      '<div class="pc-price"><b>' + m.price + '</b><span>' + CURRENCY + ' ' + m.per + '</span>' + (m.was ? '<s>بدل ' + m.was + ' ج.م</s>' : '') + '</div>' +
-      '<p class="pc-note">' + m.note + '</p>' +
+      '<div class="pc-price"><b>' + m.price + '</b><span>' + CURRENCY + ' ' + m.per + '</span></div>' +
+      '<p class="pc-note">' + (m.was ? '<s>بدل ' + m.was + ' ج.م</s> — ' : '') + m.note + '</p>' +
     '</div>' +
     '<div class="plan-row">' + side + '</div>' +
     '<p class="lp-foot">الأسعار بالجنيه المصري · التشريح وتحليل صور الأكل للمشتركين.</p>' +
