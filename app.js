@@ -736,7 +736,7 @@ async function apiCall(path, opts) {
 }
 /* ------------------------- تبليغ الأخطاء الحقيقية ------------------------- */
 const ERR_SENT = {};
-function reportError(kind, msg, extra) {
+function reportError(kind, msg, extra, frame) {
   try {
     const m = String(msg || '').slice(0, 300);
     if (!m) return;
@@ -750,6 +750,7 @@ function reportError(kind, msg, extra) {
       ua: String(navigator.userAgent || '').slice(0, 120)
     };
     if (extra) payload.extra = String(extra).slice(0, 120);
+    if (frame) payload.msg = (payload.msg + ' @ ' + String(frame)).slice(0, 300);
     fetchWithTimeout(AI_PROXY + '/api/err', {
       method: 'POST',
       headers: apiHeaders(),
@@ -760,11 +761,13 @@ function reportError(kind, msg, extra) {
 window.addEventListener('error', function (e) {
   const t = e && e.target;
   if (t && t.tagName === 'IMG') { reportError('img', 'failed to load: ' + (t.currentSrc || t.src || '')); return; }
-  reportError('error', (e && e.message) || 'unknown', e && e.filename ? e.filename + ':' + e.lineno : '');
+  const st = (e && e.error && e.error.stack) ? String(e.error.stack).split('\n')[1] : '';
+  reportError('error', (e && e.message) || 'unknown', e && e.filename ? e.filename + ':' + e.lineno : '', st || (e && e.filename ? e.filename + ':' + e.lineno : ''));
 });
 window.addEventListener('unhandledrejection', function (e) {
   const r = e && e.reason;
-  reportError('promise', (r && (r.message || r.code)) || String(r || 'unknown'));
+  const st2 = (r && r.stack) ? String(r.stack).split('\n')[1] : '';
+  reportError('promise', (r && (r.message || r.code)) || String(r || 'unknown'), '', st2);
 });
 
 /* اللي بيتحفظ على السيرفر: كل حاجة ما عدا الصور (بتفضل على الجهاز) */
