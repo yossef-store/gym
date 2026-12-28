@@ -6,35 +6,53 @@
 *{box-sizing:border-box}
 html,body{margin:0;background:#05080c;color:#eef3f8;font-family:Cairo,system-ui,sans-serif}
 body{background:radial-gradient(90% 60% at 50% 18%,#101c2b 0%,#080c12 45%,#04060a 100%)}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;pointer-events:none}
 #poster{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;
   opacity:1;transition:opacity .7s ease;pointer-events:none}
 #poster.hide{opacity:0}
 .vig{position:fixed;inset:0;z-index:1;pointer-events:none;
   background:radial-gradient(120% 80% at 50% 32%,transparent 34%,rgba(0,0,0,.72) 100%)}
-.ribbon{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
+.ribbon{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;user-select:none;-webkit-user-select:none;
   padding:14px 18px;font-size:13px;font-weight:800;letter-spacing:.02em;color:#cfe8ff;
   background:linear-gradient(180deg,rgba(5,8,12,.85),rgba(5,8,12,0))}
 .ribbon i{font-style:normal;color:#9fd0ff;opacity:.8}
-.tag{position:fixed;top:54px;left:18px;z-index:3;font-size:64px;font-weight:900;line-height:1;color:#7cc4ff;
-  text-shadow:0 10px 40px rgba(60,150,255,.45)}
-.copy{position:fixed;bottom:0;left:0;right:0;z-index:3;padding:0 22px 46px;text-align:right}
-.copy h1{margin:0;font-size:clamp(34px,11vw,52px);font-weight:900;line-height:1.02;letter-spacing:-.02em}
+.tag{position:fixed;top:52px;left:16px;z-index:3;width:62px;height:62px;display:flex;align-items:center;justify-content:center;
+  font-size:40px;font-weight:700;line-height:1;color:#eaf6ff;border-radius:18px;font-family:Cairo,system-ui,sans-serif;
+  background:linear-gradient(160deg,rgba(90,170,255,.30),rgba(30,80,140,.18));
+  border:1px solid rgba(140,200,255,.45);box-shadow:0 8px 30px rgba(40,120,220,.35);user-select:none;-webkit-user-select:none}
+.tag span{display:block;transform:translateY(-2px)}
+@media (orientation:landscape) and (max-height:560px){
+  .copy{padding:0 18px 18px;max-width:56%}
+  .copy h1{font-size:clamp(20px,4.6vh,30px)}
+  .copy p{font-size:12px;margin-top:6px}
+  .copy .cta{padding:10px 18px;font-size:13px;margin-top:10px}
+  .tag{width:44px;height:44px;font-size:26px;top:38px}
+  .ribbon{padding:8px 14px;font-size:11px}
+}
+@media (min-width:900px){
+  .copy{padding:0 6vw 8vh;max-width:560px;margin-left:auto}
+  .copy h1{font-size:clamp(40px,4.4vw,64px)}
+  .copy p{font-size:17px}
+  .ribbon{padding:18px 32px;font-size:14px}
+  .tag{width:68px;height:68px;font-size:42px;top:64px;left:32px}
+}
+.copy{position:fixed;bottom:0;left:0;right:0;z-index:3;padding:0 22px 46px;text-align:right;user-select:none;-webkit-user-select:none}
+.copy h1{margin:0;font-size:clamp(30px,9.6vw,52px);font-weight:900;line-height:1.06;letter-spacing:0}
 .copy h1 span{display:block;opacity:0;transform:translateY(26px);transition:opacity .7s,transform .7s}
 .copy h1 span.on{opacity:1;transform:none}
 .copy p{margin:12px 0 0;font-size:15px;color:#9fb3c8;font-weight:600}
-.copy .cta{margin-top:18px;display:inline-block;padding:14px 26px;border-radius:999px;font-weight:800;
+.copy .cta{margin-top:18px;display:inline-block;padding:14px 26px;border-radius:999px;font-weight:800;text-decoration:none;cursor:pointer;
   background:linear-gradient(180deg,#8bd8ff,#4aa8ff);color:#04121f;opacity:0;transform:translateY(10px);transition:.5s}
 .copy .cta.on{opacity:1;transform:none}
 .scroller{height:340vh;position:relative;z-index:2;pointer-events:none}
 </style></head><body>
 <canvas id="c"></canvas><img id="poster" src="poster.jpg" alt=""><div class="vig"></div>
 <div class="ribbon"><span>أ — مجسم ثلاثي الأبعاد</span><i>معاينة</i></div>
-<div class="tag">أ</div>
+<div class="tag"><span>أ</span></div>
 <div class="copy">
   <h1><span>ابنِ جسمك</span><span>كل كيلو محسوب</span><span>وكل مجموعة مسجّلة</span></h1>
   <p>برنامج تمرين وأكل في مكان واحد.</p>
-  <div class="cta">ابدأ مجاناً</div>
+  <a class="cta" href="../../">ابدأ مجاناً</a>
 </div>
 <div class="scroller"></div>
 <script src="./three.min.js"></script>
@@ -45,7 +63,10 @@ const F=k=>q.has(k)?parseFloat(q.get(k)):null;
 const canvas=document.getElementById('c'), poster=document.getElementById('poster');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let gl=null; try{gl=canvas.getContext('webgl2',{antialias:false,alpha:false})||canvas.getContext('webgl',{antialias:false,alpha:false});}catch(e){}
-if(!gl||reduce){ canvas.style.display='none'; poster.style.opacity='1'; return; }
+if(!gl||reduce){ canvas.style.display='none'; poster.style.opacity='1';
+  [].slice.call(document.querySelectorAll('.copy h1 span')).forEach(function(s){s.classList.add('on');});
+  var ct=document.querySelector('.copy .cta'); if(ct)ct.classList.add('on');
+  return; }
 
 /* ---------- renderer ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:canvas,context:gl,alpha:false,antialias:false,powerPreference:'high-performance'});
@@ -53,7 +74,7 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.12;
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const DPR=Math.min(2,window.devicePixelRatio||1);
+const DPR=Math.min(1.5,window.devicePixelRatio||1);
 renderer.setPixelRatio(DPR);
 
 const scene=new THREE.Scene();
@@ -133,7 +154,7 @@ const steel=new THREE.MeshPhysicalMaterial({color:C(0xaab4be),metalness:1.0,roug
   normalMap:knurlNormal,normalScale:new THREE.Vector2(0.40,0.40),roughnessMap:knurlRough,
   envMapIntensity:1.35});
 const collar=new THREE.MeshPhysicalMaterial({color:C(0xdbe2e8),metalness:1.0,roughness:0.12,envMapIntensity:1.25});
-const rubber=new THREE.MeshPhysicalMaterial({color:C(0x101317),metalness:0.0,roughness:0.70,
+const rubber=new THREE.MeshPhysicalMaterial({color:C(0x1b2129),metalness:0.0,roughness:0.70,
   normalMap:rubberNormal,normalScale:new THREE.Vector2(0.35,0.35),roughnessMap:rubberRough,
   clearcoat:0.12,clearcoatRoughness:0.85,envMapIntensity:0.8});
 const accent=new THREE.MeshPhysicalMaterial({color:C(0x2a3038),metalness:0.9,roughness:0.35,envMapIntensity:1.1});
@@ -142,12 +163,12 @@ if(ENVF!==null){[steel,collar,rubber,accent].forEach(function(m){m.envMapIntensi
 /* ---------- build dumbbell ---------- */
 const db=new THREE.Group();
 const HL=2.42;              /* total length */
-const HR=0.155;             /* handle radius */
+const HR=0.175;             /* handle radius */
 const handle=new THREE.Mesh(new THREE.CylinderGeometry(HR,HR,HL,96,1,false),steel);
 handle.rotation.z=Math.PI/2; handle.castShadow=true; handle.receiveShadow=true; db.add(handle);
 
 /* hex heads: chamfered hexagonal prism built from cylinders (clean normals) */
-const HEAD_R=0.63, HEAD_T=0.58, HEAD_X=0.74, CH=0.055, SEG=6;
+const HEAD_R=0.63, HEAD_T=0.58, HEAD_X=0.74, CH=0.085, SEG=6;
 function cylPiece(rTop,rBot,h,mat){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBot,h,SEG,1,false),mat);
   m.rotation.z=-Math.PI/2; m.castShadow=true; m.receiveShadow=true; return m;
@@ -185,7 +206,7 @@ scene.add(db);
   g.fillStyle=gr; g.fillRect(0,0,256,256);
   const t=new THREE.CanvasTexture(cv); t.encoding=THREE.sRGBEncoding;
   const floor=new THREE.Mesh(new THREE.CircleGeometry(30,64),
-    new THREE.ShadowMaterial({color:0x000000,opacity:0.55}));
+    new THREE.ShadowMaterial({color:0x000000,opacity:0.72}));
   floor.rotation.x=-Math.PI/2; floor.position.y=-0.95; floor.receiveShadow=true; scene.add(floor);
   const pool=new THREE.Mesh(new THREE.CircleGeometry(3.2,64),
     new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:0.35}));
@@ -194,11 +215,11 @@ scene.add(db);
 
 /* ---------- lights ---------- */
 const key=new THREE.DirectionalLight(0xfff1de,3.0); key.position.set(2.0,5.5,4.5); key.castShadow=true;
-key.shadow.mapSize.set(2048,2048);
+key.shadow.mapSize.set(1024,1024);
 key.shadow.camera.left=-3; key.shadow.camera.right=3; key.shadow.camera.top=3; key.shadow.camera.bottom=-3;
 key.shadow.camera.near=1; key.shadow.camera.far=20; key.shadow.radius=4; key.shadow.bias=-0.0006;
 scene.add(key);
-const rim=new THREE.DirectionalLight(0x8fc6ff,3.0); rim.position.set(-4.2,2.2,-3.2); scene.add(rim);
+const rim=new THREE.DirectionalLight(0x9fd0ff,3.6); rim.position.set(-4.6,2.6,-3.4); scene.add(rim);
 const fill=new THREE.DirectionalLight(0xffffff,0.5); fill.position.set(0.5,-1.5,4.0); scene.add(fill);
 scene.add(new THREE.HemisphereLight(0x2a3f57,0x05080c,0.5));
 
@@ -215,7 +236,13 @@ new THREE.TextureLoader().load('env.jpg',function(t){
 /* ---------- camera framing ---------- */
 let baseDist=10, envReady=false;
 const camTarget=new THREE.Vector3(0,F('ty')!==null?F('ty'):-0.55,0);
-let az=F('az')!==null?F('az'):0.34, el=F('el')!==null?F('el'):0.16;
+function layout(){
+  const w=innerWidth,h=innerHeight;
+  if(w>=900){ camTarget.x=0.72; camTarget.y=F('ty')!==null?F('ty'):-0.05; window.__tw=0.80; window.__th=0.84; }
+  else if(w>h && h<560){ camTarget.x=0.75; camTarget.y=-0.10; window.__tw=0.62; window.__th=0.95; }
+  else { camTarget.x=0; camTarget.y=F('ty')!==null?F('ty'):-0.55; window.__tw=null; window.__th=null; }
+}
+let az=F('az')!==null?F('az'):0.34, el=F('el')!==null?F('el'):0.24;
 function fit(){
   const box=new THREE.Box3().setFromObject(db);
   const pts=[]; const b=box;
@@ -238,19 +265,20 @@ function fit(){
 const dirV=new THREE.Vector3();
 function placeCamera(p){
   dirV.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).normalize();
-  const d=baseDist*(1-0.26*p);
+  const d=baseDist*(1-0.07*p);
   camera.position.copy(camTarget).addScaledVector(dirV,d);
   camera.lookAt(camTarget);
 }
 function resize(){
   const w=innerWidth,h=innerHeight;
+  layout();
   renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
   fit(); placeCamera(prog());
   if(rt)rt.setSize(Math.floor(w*DPR),Math.floor(h*DPR));
 }
 /* ---------- depth-of-field post pass ---------- */
 let rt=null,quad=null,qcam=null,post=null;
-const USE_DOF=q.get('dof')!=='0';
+const USE_DOF=q.get('dof')!=='0' && innerWidth>=600;
 function initPost(){
   const w=Math.floor(innerWidth*DPR), h=Math.floor(innerHeight*DPR);
   rt=new THREE.WebGLRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat});
@@ -290,35 +318,41 @@ function initPost(){
 }
 /* ---------- interaction ---------- */
 let mx=0,my=0,tx=0,ty=0,sp=0;
-addEventListener('pointermove',e=>{tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;},{passive:true});
+addEventListener('pointermove',e=>{ if(e.pointerType&&e.pointerType!=='mouse'&&e.pointerType!=='pen')return; tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;},{passive:true});
 addEventListener('deviceorientation',e=>{
   if(e.gamma==null)return; tx=Math.max(-1,Math.min(1,e.gamma/35)); ty=Math.max(-1,Math.min(1,(e.beta-45)/35));},{passive:true});
 function prog(){const h=document.documentElement.scrollHeight-innerHeight;return h>0?Math.min(1,Math.max(0,scrollY/h)):0;}
 const spans=[].slice.call(document.querySelectorAll('.copy h1 span')), cta=document.querySelector('.copy .cta');
 
 const SHOT=q.get('shot');
+if(SHOT||q.get('notext')){var st=document.createElement('style');st.textContent='.copy h1 span,.copy .cta{transition:none!important}';document.head.appendChild(st);}
+if(q.get('notext')){document.querySelectorAll('.copy,.ribbon,.tag').forEach(function(e){e.style.display='none';});}
 if(SHOT){ /* deterministic stills for capture */
   if(SHOT==='grip'){az=0.82;el=0.06;camTarget.set(0,-0.45,0);window.__tw=1.35;window.__th=1.05;}
-  if(SHOT==='scroll'){sp=0.6;}
+  if(SHOT==='scroll'){sp=0.6;window.__rot=-0.34;}
+  if(SHOT==='mid'){sp=0.3;window.__rot=-0.18;}
   mx=tx=0.0; my=ty=0.0;
 }
 
 /* ---------- loop ---------- */
 let t0=performance.now(),last=t0,firstFrame=true;
+let RUN=true;
+document.addEventListener('visibilitychange',function(){RUN=!document.hidden; if(RUN){last=performance.now(); requestAnimationFrame(loop);}});
 function loop(now){
+  if(!RUN)return;
   const dt=Math.min(0.05,(now-last)/1000); last=now;
   const t=(now-t0)/1000;
   const p=SHOT?sp:prog();
   mx+=(tx-mx)*(1-Math.pow(0.001,dt));
   my+=(ty-my)*(1-Math.pow(0.001,dt));
-  const spin=SHOT?0.0:0.10*t;
-  db.rotation.y=0.62+spin+mx*0.34;
+  const spin=SHOT?0.0:Math.sin(t*0.35)*0.12;
+  db.rotation.y=0.62+spin+mx*0.34+(window.__rot||0);
   db.rotation.x=0.06+my*0.22;
   db.rotation.z=-0.30;
   placeCamera(p);
   key.position.set(2.0+mx*1.4,5.5-my*0.9,4.5);
-  spans.forEach((s,i)=>{s.classList.toggle('on',p>0.05+i*0.2||SHOT);});
-  cta.classList.toggle('on',p>0.7||SHOT);
+  spans.forEach((s,i)=>{s.classList.toggle('on',i===0||p>0.03+i*0.13||SHOT);});
+  cta.classList.toggle('on',p>0.18||SHOT);
   if(rt&&USE_DOF){
     post.uniforms.focus.value=camera.position.distanceTo(new THREE.Vector3(0,0,0));
     renderer.setRenderTarget(rt); renderer.render(scene,camera);
