@@ -981,7 +981,7 @@ function render() {
   const pb2 = el('btnProfile'); if (pb2) pb2.style.display = '';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
   if (tab === 'dash') view.innerHTML = viewDashboard();
-  if (tab === 'backups') view.innerHTML = viewBackups();
+  else if (tab === 'backups') view.innerHTML = viewBackups();
   else if (tab === 'users') view.innerHTML = viewUsers();
   else if (tab === 'user') view.innerHTML = viewUser();
   else if (tab === 'home') view.innerHTML = viewHome();
