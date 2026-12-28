@@ -2887,7 +2887,7 @@ function openAccountSheet() {
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
       acctRow({ action: 'open-req-status', title: 'حالة طلب الاشتراك', sub: 'تابع طلبك برقم الطلب' }) +
       acctRow({ action: 'open-wa', title: 'كلّمنا على واتساب', sub: 'سؤال أو مشكلة أو تفعيل اشتراك' }) +
-      acctRow({ action: 'open-privacy', title: 'سياسة الخصوصية', sub: 'بياناتك بتتخزن فين ومين بيشوفها' }) +
+      acctRow({ action: 'open-privacy', title: 'سياسة الخصوصية', sub: 'بياناتك بتتخزن فين وإزاي بتتحمي' }) +
     '</div>' +
     '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' +
     '<div style="height:10px"></div>' +
