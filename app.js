@@ -295,7 +295,7 @@ function aiKey() { return ((S.ai && S.ai.key) || '').trim(); }
 /* البروكسي بتاعنا (Cloudflare Worker): المفتاح على السيرفر، مش في الكود
    ولا على التليفون. لو المستخدم حط مفتاحه بنفسه، بنستخدمه هو ونتجاهل البروكسي. */
 const AI_PROXY = 'https://gym-ai.yossefgg6688.workers.dev';
-const AI_APP_KEY = 'gym-8f3q-t7zk-2m9v';
+const AI_APP_KEY = 'gym-924f82c8-f7948b58-998bf934';
 function aiProxy() { return /^https:\/\/[^\s]+$/.test(AI_PROXY) ? AI_PROXY : ''; }
 
 /* حالة السيرفر: بنسأله مرة عند الفتح عشان الشاشة متوعدش بحاجة
@@ -2796,6 +2796,7 @@ async function authSubmit() {
     const map = {
       exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
       bad_credentials: 'اليوزر أو الباسورد غلط',
+      locked: 'حاولت كتير — استنى ١٥ دقيقة وجرّب تاني',
       bad_pass: 'الباسورد ٨ حروف على الأقل وفيه حرف ورقم',
       weak_pass: 'الباسورد لازم ٨ حروف على الأقل وفيه حرف ورقم',
       common_pass: 'الباسورد ده سهل — جرّب واحد تاني',
