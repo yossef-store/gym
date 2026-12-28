@@ -821,3 +821,8 @@ body:has(#restBar) .view{padding-bottom:calc(164px + env(safe-area-inset-bottom)
 .req-meta{font-size:11.5px;color:#a8e8ff;margin-top:4px}
 
 .pc-note s{color:#7d8b9c;font-size:11px}
+
+.pc-price{flex-wrap:wrap;row-gap:2px}
+.pc-price s{flex:1 0 100
+.pc-price{flex-wrap:wrap;row-gap:2px}
+.pc-price s{flex:1 0 100%;font-size:11.5px;color:#7d8b9c}
