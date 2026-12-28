@@ -1819,7 +1819,12 @@ function viewDashboard() {
       '<div class="dash-card"><b>' + num(st.premium) + '</b><span>مشترك نشط</span></div>' +
       '<div class="dash-card"><b>' + num(st.pending) + '</b><span>طلب مستني</span></div>' +
       '<div class="dash-card"><b>' + money + '</b><span>' + esc(st.currency || 'ج.م') + ' محصّلة</span></div>' +
+      '<div class="dash-card"><b>' + num(st.signupsToday || 0) + '</b><span>تسجيل النهاردة</span></div>' +
+      '<div class="dash-card"><b>' + num(st.blockedToday || 0) + '</b><span>محاولات مرفوضة النهاردة</span></div>' +
     '</div>' +
+    ((st.blockedToday || 0) > 0
+      ? '<p class="note" style="margin-top:8px">منها ' + num(st.captchaToday || 0) + ' تحقق بشري فشل، و' + num(st.rateToday || 0) + ' تعدّى حد المحاولات.</p>'
+      : '') +
     '<div class="card" style="margin-top:12px">' +
       '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">الأسعار</h2></div>' +
       '<p class="sub">' + PLANS.map((p) => p.price + ' ' + CURRENCY + ' ' + p.name).join(' · ') + ' — ظاهرة على صفحة التعريف وفي شيت الاشتراك.</p>' +
@@ -2213,6 +2218,11 @@ function viewAuth() {
   '</section>';
 }
 
+function signupModePass(pw) {
+  if (pw.length < 8) return 'الباسورد ٨ حروف على الأقل';
+  if (!/[A-Za-z\u0600-\u06FF]/.test(pw) || !/[0-9]/.test(pw)) return 'الباسورد لازم فيه حرف ورقم';
+  return '';
+}
 async function authSubmit() {
   const u = (el('aUser') ? el('aUser').value.trim() : '');
   const pw = (el('aPass') ? el('aPass').value : '');
@@ -2223,7 +2233,8 @@ async function authSubmit() {
     toast(msg);
   };
   if (u.length < 3) return fail('اسم المستخدم 3 حروف على الأقل');
-  if (pw.length < 6) return fail('الباسورد 6 حروف على الأقل');
+  if (authMode === 'signup') { const pp = signupModePass(pw); if (pp) return fail(pp); }
+  else if (pw.length < 6) return fail('الباسورد 6 حروف على الأقل');
   const btn = document.querySelector('[data-action="auth-submit"]');
   if (btn) { btn.disabled = true; btn.textContent = 'لحظة…'; }
   try {
@@ -2242,7 +2253,13 @@ async function authSubmit() {
     const map = {
       exists: 'الاسم ده متاخد — جرّب اسم تاني أو ادخل بحسابك',
       bad_credentials: 'اليوزر أو الباسورد غلط',
-      bad_pass: 'الباسورد 6 حروف على الأقل',
+      bad_pass: 'الباسورد ٨ حروف على الأقل وفيه حرف ورقم',
+      weak_pass: 'الباسورد لازم ٨ حروف على الأقل وفيه حرف ورقم',
+      common_pass: 'الباسورد ده سهل — جرّب واحد تاني',
+      rate_hour: 'حاولت كتير من الجهاز ده — استنى ساعة وجرّب تاني',
+      rate_day: 'وصلت الحد اليومي لإنشاء حسابات من الجهاز ده — جرّب بكرة',
+      captcha: 'التحقق البشري مش مظبوط — حدّث الصفحة وجرّب تاني',
+      bad_domain: 'الإيميل ده مؤقت — استخدم إيميل حقيقي',
       bad_user: 'اسم المستخدم لازم حروف إنجليزي وأرقام بس (3-40)',
       burst: 'محاولات كتير — استنى دقيقة وجرّب تاني',
       no_store: 'السيرفر مش جاهز للحسابات دلوقتي'
