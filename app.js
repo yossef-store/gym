@@ -939,12 +939,13 @@ function render() {
   }
   document.body.classList.remove('locked');
   document.body.classList.remove('landing');
-  if ((tab === 'dash' || tab === 'user' || tab === 'users') && !(session() || {}).owner) { S.ui.tab = 'home'; save(); }
+  if ((tab === 'dash' || tab === 'user' || tab === 'users' || tab === 'backups') && !(session() || {}).owner) { S.ui.tab = 'home'; save(); }
   const tb2 = el('tabbar'); if (tb2) tb2.hidden = false;
   const pa2 = el('btnAnatomy'); if (pa2) pa2.style.display = '';
   const pb2 = el('btnProfile'); if (pb2) pb2.style.display = '';
   document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('is-active', b.dataset.tab === tab));
   if (tab === 'dash') view.innerHTML = viewDashboard();
+  if (tab === 'backups') view.innerHTML = viewBackups();
   else if (tab === 'users') view.innerHTML = viewUsers();
   else if (tab === 'user') view.innerHTML = viewUser();
   else if (tab === 'home') view.innerHTML = viewHome();
@@ -2178,6 +2179,7 @@ function viewDashboard() {
       '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">الأسعار</h2></div>' +
       '<p class="sub">' + PLANS.map((p) => p.price + ' ' + CURRENCY + ' ' + p.name).join(' · ') + ' — ظاهرة على صفحة التعريف وفي شيت الاشتراك.</p>' +
     '</div>' +
+    '<button class="dash-row" data-action="open-backups" style="margin-top:12px"><b>النسخ الاحتياطي والمراقبة</b><span>نسخ يومية · استرجاع · حالة الموقع</span><em class="chev">‹</em></button>' +
     '<div class="card" style="margin-top:12px">' +
       '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">طلبات الاشتراك</h2><button class="link" data-action="open-requests">عرض الكل</button></div>' +
       '<p class="sub">' + (st.pending ? st.pending + ' طلب مستني موافقتك' : 'مفيش طلبات مستنية') + '</p>' +
@@ -2197,6 +2199,117 @@ function viewDashboard() {
 }
 
 /* ------------------------- بيانات مستخدم (للمالك) ------------------------- */
+
+/* ------------------------- النسخ الاحتياطي والمراقبة ------------------------- */
+function agoText(iso) {
+  if (!iso) return 'لسه';
+  const t = new Date(iso).getTime();
+  if (isNaN(t)) return '—';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'دلوقتي';
+  if (m < 60) return 'من ' + m + ' دقيقة';
+  const h = Math.round(m / 60);
+  if (h < 24) return 'من ' + h + ' ساعة';
+  return 'من ' + Math.round(h / 24) + ' يوم';
+}
+function kbText(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' بايت';
+  if (n < 1048576) return Math.round(n / 1024) + ' كيلو';
+  return (n / 1048576).toFixed(1) + ' ميجا';
+}
+async function openBackups() {
+  S.ui.tab = 'backups';
+  S.bk = null; S.bkp = null;
+  render(); window.scrollTo(0, 0);
+  try {
+    S.bk = await apiCall('/api/admin/backups', { method: 'GET' });
+  } catch (e) { S.bk = { error: true }; }
+  render();
+}
+function bkStatusCard() {
+  const b = S.bk || {};
+  const mon = b.monitor || null;
+  const alert = b.alert || null;
+  if (alert) {
+    return '<div class="card" style="border:1px solid #c0392b;background:#2a1013">' +
+      '<b style="color:#ff7b7b">الموقع واقع أو بطيء</b>' +
+      '<p class="sub">الفحص فشل مرتين ورا بعض. آخر فحص: ' + esc(agoText(mon && mon.at)) + '</p></div>';
+  }
+  return '<div class="card">' +
+    '<b style="color:#3ddc84">الحالة سليمة</b>' +
+    '<p class="sub">آخر فحص: ' + esc(agoText(mon && mon.at)) + (mon && mon.ms ? ' · ' + num(mon.ms) + ' مللي' : '') + '</p></div>';
+}
+function viewBackups() {
+  const head = '<div class="section-head"><h2>النسخ الاحتياطي</h2>' +
+    '<button class="link" data-action="dash-back">‹ رجوع</button></div>';
+  const b = S.bk;
+  if (!b) return '<section class="section">' + head + '<div class="card"><p class="note">بنجيب النسخ…</p></div></section>';
+  if (b.error) return '<section class="section">' + head + '<div class="card"><p class="note">مش عارف أجيب النسخ دلوقتي. جرّب تاني.</p></div></section>';
+
+  let html = '<section class="section">' + head + bkStatusCard();
+
+  const p = S.bkp;
+  if (p) {
+    const d = p.diff || {};
+    html += '<div class="card" style="margin-top:12px;border:1px solid #b07a00">' +
+      '<b>معاينة استرجاع نسخة ' + esc(p.id) + '</b>' +
+      '<p class="sub">النسخة فيها ' + num(p.count) + ' حساب (' + kbText(p.bytes) + ') — بتاريخ ' + esc(fmtDate(p.ts)) + '</p>' +
+      '<p class="sub">لو رجّعت النسخة دي: هيتضاف ' + num(d.restore_adds || 0) + ' حساب، هيتغير ' + num(d.restore_changes || 0) +
+        ', وهيتشال ' + num(d.restore_removes || 0) + ' حساب اتعمل بعد النسخة.</p>' +
+      '<p class="sub">هياخد نسخة أمان من الوضع الحالي الأول، وبعدها تكتب فوق الداتا.</p>' +
+      '<button class="link" data-action="bk-cancel">إلغاء</button> ' +
+      '<button class="link" style="color:#ff7b7b" data-action="bk-restore" data-id="' + esc(p.id) + '">استرجاع الآن</button>' +
+    '</div>';
+  }
+
+  const list = (b.backups || []);
+  html += '<div class="card" style="margin-top:12px">' +
+    '<div class="section-head" style="margin-bottom:8px"><h2 style="font-size:14px">آخر ' + num(list.length) + ' نسخة</h2>' +
+    '<button class="link" data-action="bk-run">نسخة دلوقتي</button></div>' +
+    (list.length
+      ? list.map(function (e) {
+          return '<button class="dash-row" data-action="bk-preview" data-id="' + esc(e.id) + '">' +
+            '<b>' + esc(e.id) + '</b><span>' + esc(fmtDate(e.at)) + ' · ' + num(e.count) + ' حساب · ' + kbText(e.bytes) + '</span>' +
+            '<i class="' + (e.reason === 'pre-restore' ? '' : 'on') + '">' + (e.reason === 'pre-restore' ? 'أمان' : e.reason === 'manual' ? 'يدوي' : 'يومي') + '</i>' +
+            '<em class="chev">‹</em></button>';
+        }).join('')
+      : '<p class="note">لسه مفيش نسخ. اضغط «نسخة دلوقتي» تعمل أول واحدة.</p>') +
+  '</div>';
+
+  if (b.last_restore) {
+    html += '<div class="card" style="margin-top:12px"><b>آخر استرجاع</b>' +
+      '<p class="sub">' + esc(b.last_restore.id) + ' — ' + esc(agoText(b.last_restore.at)) + ' (' + num(b.last_restore.written) + ' حساب)</p></div>';
+  }
+  html += '</section>';
+  return html;
+}
+async function bkPreview(id) {
+  if (!id) return;
+  toast('بنجهّز المعاينة…');
+  try {
+    S.bkp = await apiCall('/api/admin/backup/preview', { method: 'POST', body: JSON.stringify({ id: id }) });
+  } catch (e) { toast('مش عارف أجهّز المعاينة'); return; }
+  render();
+}
+async function bkRestore(id) {
+  if (!id) return;
+  toast('بسترجع…');
+  try {
+    const res = await apiCall('/api/admin/backup/restore', { method: 'POST', body: JSON.stringify({ id: id, confirm: 'RESTORE' }) });
+    S.bkp = null;
+    toast('تم الاسترجاع (' + num(res.written) + ' حساب) ✓');
+    openBackups();
+  } catch (e) { toast('الاسترجاع فشل'); }
+}
+async function bkRunNow() {
+  toast('باخد نسخة…');
+  try {
+    const res = await apiCall('/api/admin/backup/run', { method: 'POST', body: '{}' });
+    toast(res && res.ok ? 'النسخة اتعملت ✓' : 'مش عارف أعمل النسخة');
+  } catch (e) { toast('مش عارف أعمل النسخة'); }
+  openBackups();
+}
 let USERS_LIST = null, USER_VIEW = null;
 function fmtDate(iso) {
   if (!iso) return '—';
@@ -3082,6 +3195,11 @@ document.addEventListener('click', (e) => {
   if (a === 'open-dashboard') { openDashboard(); return; }
   if (a === 'dash-user') { openUser(t.dataset.u); return; }
   if (a === 'dash-all-users') { openUsers(); return; }
+  if (a === 'open-backups') { openBackups(); return; }
+  if (a === 'bk-preview') { bkPreview(t.dataset.id); return; }
+  if (a === 'bk-restore') { bkRestore(t.dataset.id); return; }
+  if (a === 'bk-cancel') { S.bkp = null; render(); return; }
+  if (a === 'bk-run') { bkRunNow(); return; }
   if (a === 'dash-back') { S.ui.tab = 'dash'; openDashboard(); return; }
   if (a === 'dash-refresh') { S.dash = null; openDashboard(); return; }
   if (a === 'dash-close') { S.ui.tab = 'home'; render(); return; }
