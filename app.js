@@ -1023,6 +1023,7 @@ function initHeroVideo() {
   const v = document.getElementById('heroVid');
   if (!v || v.dataset.wired) return;
   v.dataset.wired = '1';
+  wireVideoFallback(v);
   const load = () => {
     if (!v.getAttribute('src') && v.dataset.src) { v.setAttribute('src', v.dataset.src); v.load(); }
     const p = v.play();
@@ -1081,14 +1082,32 @@ function initLanding() {
   }, { rootMargin: '0px 0px -6% 0px', threshold: 0.12 });
   for (let i = 0; i < els.length; i++) landIO.observe(els[i]);
 }
+/* فيديو الشرح: بيتحمّل من gym-media (بيدعم HTTP Range — من غيره سفاري على iOS
+   بيرفض يشغّل الفيديو)، ولو حصل خطأ بيرجع للملف المحلي. */
+const VIDEO_SRC = 'https://gym-media.yossefgg6688.workers.dev/explainer.mp4';
+const VIDEO_FALLBACK = './video/explainer.mp4';
+function wireVideoFallback(v) {
+  if (!v || v.dataset.fbWired) return;
+  v.dataset.fbWired = '1';
+  v.addEventListener('error', () => {
+    if (v.getAttribute('src') !== VIDEO_FALLBACK) { v.setAttribute('src', VIDEO_FALLBACK); try { v.load(); } catch (e) {} }
+  });
+}
 function openHeroVideo() {
   openSheet(
     '<h3>شرح التطبيق</h3>' +
     '<p class="sub">دقيقة و٢٠ ثانية — من التسجيل لأول تمرين، بالصوت.</p>' +
-    '<video class="hero-video-full" src="./video/explainer.mp4" poster="./video/poster.jpg" controls autoplay playsinline preload="metadata"></video>' +
+    '<video class="hero-video-full" src="' + VIDEO_SRC + '" poster="./video/poster.jpg" controls playsinline preload="none" webkit-playsinline></video>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
   );
+  const v = document.querySelector('.hero-video-full');
+  if (v) {
+    wireVideoFallback(v);
+    /* preload=none: بنحمّل ونشغّل بس لما الشيت يفتح، ولو iOS رفض الأوتوبلاي المستخدم بيدوس play */
+    try { v.load(); } catch (e) {}
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+  }
 }
 
 function daysLeft(iso) {
@@ -2182,7 +2201,7 @@ function viewLanding() {
         '<button class="btn ghost block" data-action="land-signin">عندي حساب — دخول</button>' +
       '</div>' +
       '<div class="land-hero-video vid">' +
-        '<video id="heroVid" playsinline muted loop preload="none" poster="./video/poster.jpg" data-src="./video/explainer.mp4" aria-label="شرح التطبيق"></video>' +
+        '<video id="heroVid" playsinline muted loop preload="none" poster="./video/poster.jpg" data-src="' + VIDEO_SRC + '" aria-label="شرح التطبيق"></video>' +
         '<button class="vid-tap" data-action="open-video" aria-label="شغّل الشرح بالصوت"></button>' +
       '</div>' +
       '<p class="vid-note">🔊 دوس على الفيديو تشوف الشرح بالصوت</p>' +
