@@ -806,7 +806,7 @@ async function bootSession() {
       save(); render();
     }
   } catch (e) {
-    if (e.code === 'auth' || e.code === 'http401') { wipeLocalState(); setSession(null); S = defaultState(); render(); toast('الجلسة خلصت — ادخل تاني'); }
+    if (e.code === 'auth' || e.code === 'http401') { killRest(); wipeLocalState(); setSession(null); S = defaultState(); render(); toast('الجلسة خلصت — ادخل تاني'); }
   }
 }
 
@@ -872,7 +872,15 @@ function startRest(sec, name) {
   if (!restTick) restTick = setInterval(drawRest, 500);
 }
 function stopRest() { rest = { until: 0, name: '' }; drawRest(); }
+/* إيقاف نهائي: بيشيل الشريط من الشاشة وبيوقف التايمر — بيستخدم مع الخروج/مسح الحساب */
+function killRest() {
+  rest = { until: 0, name: '' };
+  if (restTick) { clearInterval(restTick); restTick = null; }
+  const bar = el('restBar');
+  if (bar) bar.remove();
+}
 function drawRest() {
+  if (!session()) { killRest(); return; }   // مفيش حساب: مفيش مؤقت
   let bar = el('restBar');
   const left = Math.max(0, Math.round((rest.until - Date.now()) / 1000));
   if (!rest.until || left <= 0) {
@@ -3252,6 +3260,7 @@ async function deleteAccount() {
       return;
     }
   }
+  killRest();
   wipeLocalState();
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
   try { indexedDB.deleteDatabase(photoDBName()); } catch (e) {}
@@ -3396,6 +3405,7 @@ document.addEventListener('click', (e) => {
   if (a === 'do-delete') { deleteAccount(); return; }
   if (a === 'logout') {
     apiCall('/api/signout', { method: 'POST', body: '{}' }).catch(() => {});
+    killRest();
     wipeLocalState();
     setSession(null); S = defaultState(); S.ui.seen = true; S.ui.tab = 'home'; closeSheet(); render();
     toast('اتسجلت خروج');
