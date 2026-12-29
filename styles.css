@@ -62,7 +62,7 @@ ul{margin:0;padding:0;list-style:none}
 .brand-text{display:flex;flex-direction:column;line-height:1.15;min-width:0}
 .brand-text strong{font-size:17px;font-weight:800;letter-spacing:.2px}
 .brand-text span{font-size:11.5px;color:var(--muted)}
-.top-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.top-actions{display:flex;align-items:center;gap:14px;flex:0 0 auto}
 .icon-btn{
   width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
   background:var(--card);border:1px solid var(--line);color:var(--txt);
@@ -241,7 +241,7 @@ ul{margin:0;padding:0;list-style:none}
 .hist-dot.no{background:rgba(255,255,255,.05);color:var(--muted-2)}
 
 /* ---------- sheet ---------- */
-.sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.sheet-wrap{position:fixed;inset:0;z-index:950;display:flex;align-items:flex-end;justify-content:center}
 .sheet-wrap[hidden]{display:none}
 .sheet-backdrop{position:absolute;inset:0;background:rgba(3,6,9,.66);backdrop-filter:blur(3px);animation:fade .2s ease}
 .sheet{
@@ -312,9 +312,9 @@ ul{margin:0;padding:0;list-style:none}
 
 /* ---------- toast ---------- */
 .toast{
-  position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);
   background:#1d2a36;border:1px solid var(--line-2);color:var(--txt);
-  padding:10px 16px;border-radius:12px;font-size:12.5px;font-weight:600;z-index:80;
+  padding:10px 16px;border-radius:12px;font-size:12.5px;font-weight:600;z-index:1200;
   box-shadow:var(--shadow);animation:fade .18s ease;white-space:nowrap;max-width:90vw;
   pointer-events:none;
 }
@@ -393,7 +393,7 @@ ul{margin:0;padding:0;list-style:none}
 /* ---------- الحساب والبريميم ---------- */
 .icon-btn{position:relative}
 .lock-badge{
-  position:absolute;left:-4px;bottom:-4px;width:17px;height:17px;border-radius:50%;
+  position:absolute;left:auto;right:-4px;top:-4px;bottom:auto;width:17px;height:17px;border-radius:50%;
   display:grid;place-items:center;background:var(--card-2);border:1px solid var(--line-2);
   color:var(--acc);
 }
@@ -627,7 +627,7 @@ button.dash-row:active{background:rgba(255,255,255,.05)}
   width:auto;min-width:38px;height:auto;min-height:38px;padding:5px 7px 4px}
 .icon-btn.anat svg{width:19px;height:19px}
 .icon-btn.anat .ib-lbl{font-size:9px;line-height:1;color:var(--muted);font-weight:700}
-.icon-btn.anat .lock-badge{left:-3px;bottom:12px;width:15px;height:15px}
+.icon-btn.anat .lock-badge{left:auto;right:-2px;top:-2px;bottom:auto;width:15px;height:15px}
 .err-row{display:block;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.05)}
 .err-row:last-child{border-bottom:0}
 .err-row b{display:block;font-size:12px;font-weight:600;color:#ffb3b3;text-align:left;overflow-wrap:anywhere;word-break:break-word;unicode-bidi:plaintext}
@@ -915,7 +915,7 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 .lnav-logo{font-weight:800;font-size:14px;letter-spacing:.01em}
 .lnav-btn{padding:8px 14px;border-radius:999px;border:1px solid rgba(200,247,81,.42);background:rgba(200,247,81,.14);color:#dfffa0;font-size:12px;font-weight:800;font-family:inherit;cursor:pointer;touch-action:manipulation}
 
-.hs{position:relative;height:400vh;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}
+.hs{position:relative;height:400vh}
 .hs-sticky{position:sticky;top:0;height:100vh;overflow:hidden;display:grid;place-items:center}
 #hsCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .hs-grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,16,.72) 0%,rgba(6,10,16,.18) 38%,rgba(6,10,16,.55) 70%,rgba(6,10,16,.96) 100%)}
@@ -965,3 +965,8 @@ button, [role="button"], a.btn, .step-ctl button, .seg button, .chip, .tab, .aut
 .hs-cta{position:static;bottom:auto;opacity:0;transform:translateY(12px);transition:opacity .4s,transform .4s;pointer-events:none}
 .hs-cta.on{opacity:1;transform:none;pointer-events:auto}
 .hs-grad{display:none}
+
+/* بحث «ابنِ وجبتك» */
+.b-search{margin:12px 0 0}
+.b-search input{width:100%;padding:11px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:var(--txt);font-family:inherit;font-size:13.5px}
+.b-search input::placeholder{color:var(--muted-2)}

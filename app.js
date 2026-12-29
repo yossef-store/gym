@@ -841,10 +841,11 @@ function setEntry(v) { return (v && typeof v === 'object') ? v : null; }
 /* آخر مرة عملت فيها التمرين ده (قبل النهاردة) */
 function lastSetFor(programKey, dayIdx, ei) {
   const today = todayKey();
-  const days = Object.keys(S.sets || {}).filter((d) => d < today).sort().reverse();
+  /* بندوّر من الأحدث للأقدم — والنهاردة كمان — عشان وزن المجموعة يبدأ من آخر وزن لعبته */
+  const days = Object.keys(S.sets || {}).filter((d) => d <= today).sort().reverse();
   for (const d of days) {
     const rec = S.sets[d] || {};
-    for (let si = 0; si < 10; si++) {
+    for (let si = 9; si >= 0; si--) {
       const v = setEntry(rec[programKey + ':' + dayIdx + ':' + ei + ':' + si]);
       if (v && v.kg) return Object.assign({ date: d }, v);
     }
@@ -937,7 +938,7 @@ function toast(msg) {
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 1900);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
 }
 
 function ringSvg(pct) {
@@ -1417,7 +1418,7 @@ function mealPlanSection() {
       '<button class="link" data-action="plan-new">خطة تانية</button></div>' +
     '<div class="card">' +
       '<div class="mp-sum"><b>' + num(tot.kcal) + '</b><span>من ' + num(tg.kcal) + ' سعرة</span>' +
-        '<span class="delta ' + (Math.abs(diff) <= 150 ? 'up' : 'same') + '">' + '\u200e' + (diff > 0 ? '+' : '') + diff + '</span></div>' +
+        '<span class="delta ' + (Math.abs(diff) <= 150 ? 'up' : 'same') + '">' + (Math.abs(diff) <= 25 ? 'مظبوط على هدفك' : (diff < 0 ? 'فاضل ' + num(-diff) : 'زيادة ' + num(diff))) + '</span></div>' +
       '<div class="mp-macros">بروتين ' + num(tot.pro) + ' / ' + num(tg.pro) + ' جم · كارب ' + num(tot.carb) + ' جم · دهون ' + num(tot.fat) + ' جم</div>' +
       rows +
       '<button class="btn ghost block" data-action="plan-add-all" style="margin-top:12px">أضف الخطة كلها لسجل النهاردة</button>' +
@@ -1637,7 +1638,7 @@ function timelineCard() {
     return '<div class="tl-row">' +
       '<div class="tl-dot"></div>' +
       '<div class="tl-body">' +
-        '<div class="tl-head"><b>' + esc(w.d) + '</b><span>' + w.count + ' مجموعة</span></div>' +
+        '<div class="tl-head"><b>' + esc(fmtDate(w.d + 'T12:00:00')) + '</b><span>' + w.count + ' مجموعة</span></div>' +
         '<div class="tl-tags">' + w.tags.map((t) => '<span class="tl-tag">' + esc(t) + '</span>').join('') + '</div>' +
         (w.vol ? '<div class="tl-vol">حجم التمرين: ' + num(w.vol) + ' كجم</div>' : '') +
         (thumbs ? '<div class="tl-thumbs">' + thumbs + '</div>' : '') +
@@ -1842,6 +1843,7 @@ async function openRequestsSheet() {
 /* ------------------------- ابنِ وجبتك بنفسك (من غير AI) ------------------------- */
 let build = null;   // [{id, qty}]
 let buildCat = 'الكل';
+let buildQ = '';
 function buildTotals() {
   const t = { kcal: 0, pro: 0, carb: 0, fat: 0 };
   (build || []).forEach((it) => {
@@ -1854,21 +1856,27 @@ function buildTotals() {
 function openBuilder() {
   if (!build) build = [];
   buildCat = 'الكل';
+  buildQ = '';
   drawBuilder();
 }
-function drawBuilder() {
-  const t = buildTotals();
-  const cats = ['الكل'].concat(FOOD_CATS.filter((c) => c !== 'الكل'));
-  const chips = cats.map((c) => '<button class="chip' + (c === buildCat ? ' on' : '') + '" data-action="build-cat" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('');
-  const list = FOODS.filter((f) => buildCat === 'الكل' || f.cat === buildCat).slice(0, 40);
-  const rows = list.map((f) => {
-    const hit = build.find((x) => x.id === f.id);
+function buildRowsHtml() {
+  const q = String(buildQ || '').trim();
+  const list = FOODS.filter((f) => (buildCat === 'الكل' || f.cat === buildCat) && (!q || f.n.indexOf(q) > -1 || (f.p || '').indexOf(q) > -1)).slice(0, 40);
+  if (!list.length) return '<p class="note" style="text-align:center;padding:14px 0">مفيش أكلة بالاسم ده — جرّب كلمة تانية</p>';
+  return list.map((f) => {
+    const hit = (build || []).find((x) => x.id === f.id);
     return '<div class="b-row"><div class="b-info"><b>' + esc(f.n) + '</b><span>' + esc(f.p) + ' · ' + num(f.kcal) + ' سعرة</span></div>' +
       (hit
         ? '<div class="step-ctl"><button data-action="b-down" data-id="' + f.id + '">−</button><b>' + hit.qty + '</b><button data-action="b-up" data-id="' + f.id + '">+</button></div>'
         : '<button class="b-add" data-action="b-add" data-id="' + f.id + '">أضف</button>') +
     '</div>';
   }).join('');
+}
+function drawBuilder() {
+  const t = buildTotals();
+  const cats = ['الكل'].concat(FOOD_CATS.filter((c) => c !== 'الكل'));
+  const chips = cats.map((c) => '<button class="chip' + (c === buildCat ? ' on' : '') + '" data-action="build-cat" data-cat="' + esc(c) + '">' + esc(c) + '</button>').join('');
+  const rows = buildRowsHtml();
   const picked = (build || []).map((it) => {
     const f = foodById(it.id);
     if (!f) return '';
@@ -1879,8 +1887,9 @@ function drawBuilder() {
     '<p class="sub">اختار الأكل والكمية — السعرات والبروتين بيتحسبوا على طول من غير أي تحليل.</p>' +
     '<div class="mp-sum"><b>' + num(t.kcal) + '</b><span>سعرة</span><span class="delta same">' + num(t.pro) + ' جم بروتين</span></div>' +
     (picked ? '<div class="b-picked">' + picked + '</div>' : '') +
-    '<div class="chips" style="margin:10px 0">' + chips + '</div>' +
-    '<div class="b-list">' + rows + '</div>' +
+    '<div class="b-search"><input id="buildSearch" type="search" inputmode="search" placeholder="دوّر على أكلة…" value="' + esc(buildQ) + '"></div>' +
+    '<div class="chips" style="margin:8px 0 10px">' + chips + '</div>' +
+    '<div class="b-list" id="bList">' + rows + '</div>' +
     '<div style="height:10px"></div>' +
     (build.length ? '<button class="btn primary block" data-action="build-save">أضف الوجبة لسجل النهاردة</button><div style="height:10px"></div>' : '') +
     '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
@@ -2712,11 +2721,11 @@ function openProfileSheet() {
       '<button data-action="set-sex2" data-v="f" class="' + (p.sex === 'f' ? 'on' : '') + '">ست</button>' +
     '</div></div>' +
     '<div class="field-row">' +
-      '<div class="field"><label>الوزن (كجم)</label><input id="fWeight" type="number" inputmode="decimal" min="35" max="250" value="' + esc(p.weight) + '" placeholder="75"></div>' +
-      '<div class="field"><label>الطول (سم)</label><input id="fHeight" type="number" inputmode="numeric" min="120" max="220" value="' + esc(p.height) + '" placeholder="175"></div>' +
+      '<div class="field"><label>الوزن (كجم)</label><input id="fWeight" type="number" inputmode="decimal" min="35" max="250" value="' + esc(p.weight) + '" placeholder="مثال: 75"></div>' +
+      '<div class="field"><label>الطول (سم)</label><input id="fHeight" type="number" inputmode="numeric" min="120" max="220" value="' + esc(p.height) + '" placeholder="مثال: 175"></div>' +
     '</div>' +
     '<div class="field-row">' +
-      '<div class="field"><label>السن</label><input id="fAge" type="number" inputmode="numeric" min="13" max="80" value="' + esc(p.age) + '" placeholder="27"></div>' +
+      '<div class="field"><label>السن</label><input id="fAge" type="number" inputmode="numeric" min="13" max="80" value="' + esc(p.age) + '" placeholder="مثال: 27"></div>' +
       '<div class="field"><label>مستوى الحركة</label><div class="seg" id="segAct">' +
         '<button data-action="set-act" data-v="low" class="' + (p.activity === 'low' ? 'on' : '') + '">خفيف</button>' +
         '<button data-action="set-act" data-v="mid" class="' + (p.activity !== 'low' && p.activity !== 'high' ? 'on' : '') + '">متوسط</button>' +
@@ -3320,6 +3329,13 @@ const PRE_AUTH_ACTIONS = [
   'open-recover', 'recover-submit', 'copy-rc',
   'open-premium-form', 'close-sheet'
 ];
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t || t.id !== 'buildSearch') return;
+  buildQ = t.value.trim();
+  const box = document.getElementById('bList');
+  if (box) box.innerHTML = buildRowsHtml();
+});
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-action]');
   if (!t) return;
@@ -3491,7 +3507,12 @@ document.addEventListener('click', (e) => {
     const note = (el('rNote') ? el('rNote').value.trim() : '');
     const txn = (el('rTxn') ? el('rTxn').value.trim() : '');
     const p = payPlan || PLANS[0];
-    if (phone.replace(/[^0-9]/g, '').length < 8) { toast('اكتب رقم المحفظة اللي حوّلت منه'); return; }
+    const phoneDigits = phone.replace(/[^0-9]/g, '');
+    if (!phoneDigits) { toast('اكتب رقم المحفظة اللي حوّلت منه'); return; }
+    if (phoneDigits.length !== 11 || phoneDigits.indexOf('01') !== 0) {
+      toast('رقم المحفظة لازم ١١ رقم ويبدأ بـ 01 — اكتبه زي 01012345678');
+      return;
+    }
     if (txn.replace(/[^0-9A-Za-z]/g, '').length < 4) { toast('اكتب رقم عملية التحويل من رسالة فودافون كاش'); return; }
     apiCall('/api/request-sub', { method: 'POST', body: JSON.stringify({ phone: phone, note: note, txn: txn, planId: p.id }) }).then((res) => {
       const id = (res && res.request && res.request.id) || '';
@@ -3561,9 +3582,8 @@ document.addEventListener('click', (e) => {
     const r = remind();
     const inp = el('remTime');
     if (inp && inp.value) r.time = inp.value;
-    if (!r.on) r.on = true;
     save(); closeSheet(); render();
-    toast('التذكير اتحفظ · ' + r.time);
+    toast(r.on ? ('التذكير مفعّل · ' + r.time) : 'الوقت اتحفظ — التذكير لسه مطفي، فعّله من الزرار');
     return;
   }
   if (a === 'rem-ics') { downloadIcs(); return; }
