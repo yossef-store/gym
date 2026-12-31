@@ -2,181 +2,86 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>تمرين — التطبيق اتنقل</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>تمرين — برنامجك وأكلك</title>
+<meta name="description" content="برامج تمرين جاهزة، وقاعدة أكل مصري بالسعرات، وحساب يومي للسعرات والبروتين.">
 <meta name="theme-color" content="#061020">
+<link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon-192.png" sizes="192x192">
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; background: #061020; color: #e8f1fb;
-    font-family: "Tajawal", "Cairo", system-ui, -apple-system, "Segoe UI", sans-serif;
-    display: flex; align-items: center; justify-content: center; padding: 24px; }
-  .card { width: 100%; max-width: 460px; background: #0d1b2f; border: 1px solid #1d3350;
-    border-radius: 22px; padding: 26px 22px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
-  h1 { font-size: 22px; margin: 0 0 6px; }
-  p { line-height: 1.85; color: #a9c0d8; font-size: 15px; margin: 0 0 14px; }
-  .badge { display: inline-block; background: #10263f; color: #7fe3d0; border: 1px solid #1d4a5c;
-    border-radius: 999px; padding: 4px 12px; font-size: 13px; margin-bottom: 14px; }
-  button, a.btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 15px 16px;
-    font-size: 16px; font-weight: 700; font-family: inherit; text-align: center; text-decoration: none;
-    cursor: pointer; margin-top: 10px; }
-  .primary { background: #4ee0c1; color: #04231d; }
-  .ghost { background: #16283f; color: #d7e6f5; border: 1px solid #24405f; }
-  .small { font-size: 13px; color: #7d95ad; line-height: 1.8; margin-top: 16px; }
-  #status { margin-top: 12px; font-size: 14px; color: #7fe3d0; min-height: 20px; }
-  ul { margin: 0 0 14px; padding-inline-start: 20px; color: #a9c0d8; font-size: 14px; line-height: 1.9; }
-</style>
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="تمرين">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./styles.css?v=79">
 </head>
 <body>
-<div class="card">
-  <span class="badge">اتنقل مكان جديد</span>
-  <h1>تطبيق تمرين بقى على لينك جديد</h1>
-  <p>اللينك القديم ده هيتقفل قريب. حسابك وكل بياناتك على السيرفر زي ما هي — بس صورك اللي كانت محفوظة على الجهاز لازم تنزّلها من هنا وتستوردها في المكان الجديد.</p>
-  <ul>
-    <li>اضغط «نزّل صورك وبياناتك» — هينزل ملف واحد.</li>
-    <li>افتح التطبيق الجديد، وادخل بحسابك.</li>
-    <li>من جوه التطبيق اضغط «استورد صورك» واختار الملف.</li>
-  </ul>
-  <button class="primary" id="btnExport">⬇️ نزّل صورك وبياناتك</button>
-  <a class="btn ghost" id="btnOpen" href="https://yossef-gym.pages.dev/" target="_blank" rel="noopener">افتح التطبيق الجديد ←</a>
-  <div id="status"></div>
-  <div class="small">لو معندكش صور محفوظة على الجهاز، مش محتاج تعمل حاجة — ادخل على اللينك الجديد على طول.</div>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 10v4M20.5 10v4M6.5 12h11"/></svg>
+      </span>
+      <div class="brand-text">
+        <strong id="brandTitle">تمرين</strong>
+        <span id="brandSub">برنامجك وأكلك</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <a class="icon-btn anat" id="btnAnatomy" href="./gym-muscles/" data-action="open-muscles" aria-label="تشريح التمرين">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.6" r="2.4"/><path d="M6.6 20v-3.6c0-1.4.8-2.7 2.1-3.3l1.9-.9c.9-.4 1.9-.4 2.8 0l1.9.9c1.3.6 2.1 1.9 2.1 3.3V20"/><path d="M12 12.2V20"/><path d="M9.2 15.4h5.6"/></svg>
+        <span class="ib-lbl">تشريح<span class="lock-badge" id="anatomyLock" hidden aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></span></span></a>
+      <button class="icon-btn" id="btnProfile" aria-label="الإعدادات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="view" class="view"></main>
+
+  <nav class="tabbar" id="tabbar">
+    <button class="tab is-active" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10.5V20h12v-9.5"/></svg>
+      <span>الرئيسية</span>
+    </button>
+    <button class="tab" data-tab="workout">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 10v4M20.5 10v4M6.5 12h11"/></svg>
+      <span>التمرين</span>
+    </button>
+    <button class="tab" data-tab="food">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v8a2 2 0 0 0 4 0V3"/><path d="M8 11v10"/><path d="M16 3c-1.6 1.4-2.5 3.2-2.5 5.5S15 12.6 16 13v8"/></svg>
+      <span>الأكل</span>
+    </button>
+    <button class="tab" data-tab="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+      <span>السجل</span>
+    </button>
+  </nav>
 </div>
-<script>
-(function () {
-  'use strict';
-  var KEY = 'tamreen.v1';
-  var statusEl = document.getElementById('status');
-  function say(t) { statusEl.textContent = t || ''; }
 
-  /* ١) شيل الـservice worker والكاش القديم عشان مايفضلش يخدم النسخة القديمة */
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistrations().then(function (rs) {
-      rs.forEach(function (r) { r.unregister(); });
-    }).catch(function () {});
-  }
-  if (window.caches && caches.keys) {
-    caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); }).catch(function () {});
-  }
+<div class="sheet-wrap" id="sheetWrap" hidden>
+  <div class="sheet-backdrop" data-action="close-sheet"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+</div>
 
-  function blobToDataURL(blob) {
-    return new Promise(function (res, rej) {
-      var fr = new FileReader();
-      fr.onload = function () { res(fr.result); };
-      fr.onerror = function () { rej(fr.error); };
-      fr.readAsDataURL(blob);
-    });
-  }
-  function openDB(name) {
-    return new Promise(function (res, rej) {
-      var req = indexedDB.open(name);
-      req.onsuccess = function () { res(req.result); };
-      req.onerror = function () { rej(req.error); };
-      req.onupgradeneeded = function () { try { req.transaction.abort(); } catch (e) {} };
-    });
-  }
-  function readAllPhotos(name) {
-    return openDB(name).then(function (db) {
-      if (!db.objectStoreNames.contains('photos')) { db.close(); return {}; }
-      return new Promise(function (res, rej) {
-        var out = {};
-        var tx = db.transaction('photos', 'readonly');
-        var store = tx.objectStore('photos');
-        var req = store.openCursor();
-        req.onsuccess = function (e) {
-          var cur = e.target.result;
-          if (!cur) { return; }
-          var k = String(cur.key);
-          var v = cur.value;
-          if (v && typeof v === 'object' && typeof v.size === 'number') {
-            out[k] = blobToDataURL(v).catch(function () { return null; });
-          }
-          cur.continue();
-        };
-        tx.oncomplete = function () {
-          var keys = Object.keys(out);
-          Promise.all(keys.map(function (k) { return out[k]; })).then(function (vals) {
-            var clean = {};
-            keys.forEach(function (k, i) { if (vals[i]) clean[k] = vals[i]; });
-            db.close();
-            res(clean);
-          });
-        };
-        tx.onerror = function () { db.close(); rej(tx.error); };
-      });
-    }).catch(function () { return {}; });
-  }
-  function listPhotoDBs() {
-    if (indexedDB.databases) {
-      return indexedDB.databases().then(function (dbs) {
-        return (dbs || []).map(function (d) { return d && d.name; })
-          .filter(function (n) { return n && n.indexOf('tamreen-photos-') === 0; });
-      }).catch(function () { return []; });
-    }
-    /* بديل: نستنتج الأسماء من مفاتيح الحالة */
-    var names = [];
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i) || '';
-        if (k === KEY || k.indexOf(KEY + ':') === 0) {
-          var u = k === KEY ? 'guest' : k.slice(KEY.length + 1);
-          names.push('tamreen-photos-' + u);
-        }
-      }
-    } catch (e) {}
-    return Promise.resolve(names);
-  }
+<div class="toast" id="toast" hidden></div>
 
-  document.getElementById('btnExport').addEventListener('click', function () {
-    var btn = this;
-    btn.disabled = true;
-    say('بنجمع بياناتك…');
-    var accounts = {};
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i) || '';
-        if (k === KEY || k.indexOf(KEY + ':') === 0) {
-          var u = k === KEY ? 'guest' : k.slice(KEY.length + 1);
-          accounts[u] = { state: localStorage.getItem(k) };
-        }
-      }
-    } catch (e) {}
-    listPhotoDBs().then(function (names) {
-      return Promise.all(names.map(function (n) {
-        return readAllPhotos(n).then(function (photos) {
-          var u = n.replace('tamreen-photos-', '');
-          if (!accounts[u]) accounts[u] = { state: null };
-          accounts[u].photos = photos;
-        });
-      }));
-    }).then(function () {
-      var users = Object.keys(accounts);
-      var photoCount = 0;
-      users.forEach(function (u) { photoCount += Object.keys(accounts[u].photos || {}).length; });
-      var payload = {
-        app: 'tamreen', kind: 'local-export', version: 1,
-        exported_at: new Date().toISOString(),
-        from_origin: location.origin,
-        accounts: accounts
-      };
-      var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-      var a = document.createElement('a');
-      var d = new Date();
-      var stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'tamreen-export-' + stamp + '.json';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
-      say('نزل الملف: ' + users.length + ' حساب، ' + photoCount + ' صورة. دلوقتي افتح التطبيق الجديد واستورد الملف.');
-      btn.disabled = false;
-    }).catch(function (e) {
-      say('حصلت مشكلة في التصدير — جرّب تحدّث الصفحة وتاني.');
-      btn.disabled = false;
-    });
-  });
-})();
-</script>
+<!-- ============================================================
+     الكاميرا: مدخلين مخفيين للصور
+     - camInput: بيفتح كاميرا الموبايل على طول (capture="environment")
+     - galInput: بيفتح معرض الصور
+     الاتنين بيشتغلوا على آيفون (سفاري + التطبيق المثبت) وأندرويد.
+     الأزرار اللي بتفتحهم جوه التطبيق: «صوّر أكلك».
+     ============================================================ -->
+<input type="file" id="camInput" class="visually-hidden" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input type="file" id="galInput" class="visually-hidden" accept="image/*" tabindex="-1" aria-hidden="true">
+
+
+<script src="./data.js?v=82" defer></script>
+<script src="./app.js?v=101" defer></script>
 </body>
 </html>

@@ -149,6 +149,124 @@ async function countUse(env, ip) {
   } catch (e) {}
 }
 
+/* ---------- سقف تحليل الفيديو: ٣ لكل مستخدم في اليوم ---------- */
+const VIDEO_PER_USER_DAY = 3;
+const VIDEO_MAX_FRAMES = 6;
+function vKey(u) { return 'vc:' + String(u || '').toLowerCase() + ':' + today(); }
+async function videoUsed(env, u) {
+  try { return parseInt((await env.USERS_KV.get(vKey(u))) || '0', 10) || 0; } catch (e) { return 0; }
+}
+async function videoTake(env, u) {
+  const used = await videoUsed(env, u);
+  if (used >= VIDEO_PER_USER_DAY) return { ok: false, used: used, left: 0 };
+  try { await env.USERS_KV.put(vKey(u), String(used + 1), { expirationTtl: 172800 }); } catch (e) {}
+  return { ok: true, used: used + 1, left: Math.max(0, VIDEO_PER_USER_DAY - used - 1) };
+}
+async function videoBack(env, u) {
+  const used = await videoUsed(env, u);
+  if (used <= 0) return;
+  try { await env.USERS_KV.put(vKey(u), String(used - 1), { expirationTtl: 172800 }); } catch (e) {}
+}
+
+/* ===================== إشعارات الويب (Web Push / VAPID) ===================== */
+const PUSH_HOUR_UTC = 16;          // ٦ مساءً بتوقيت القاهرة
+const PUSH_TTL = 43200;
+function b64uBytes(v) {
+  const s = String(v || '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function bytesB64u(buf) {
+  const b = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+let vapidCache = null;
+async function vapidSign(env, aud) {
+  if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return null;
+  if (!vapidCache || vapidCache.priv !== env.VAPID_PRIVATE) {
+    const pub = b64uBytes(env.VAPID_PUBLIC);
+    if (pub.length !== 65) return null;
+    const jwk = { kty: 'EC', crv: 'P-256', d: env.VAPID_PRIVATE, x: bytesB64u(pub.slice(1, 33)), y: bytesB64u(pub.slice(33, 65)), ext: true };
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    vapidCache = { priv: env.VAPID_PRIVATE, key: key };
+  }
+  const header = { typ: 'JWT', alg: 'ES256' };
+  const payload = { aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: env.VAPID_SUBJECT || 'mailto:yossefgg6688@gmail.com' };
+  const data = b64url(JSON.stringify(header)) + '.' + b64url(JSON.stringify(payload));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, vapidCache.key, new TextEncoder().encode(data));
+  return data + '.' + bytesB64u(sig);
+}
+async function encryptPush(sub, text) {
+  const enc = new TextEncoder();
+  const uaPub = b64uBytes(sub.keys.p256dh);
+  const auth = b64uBytes(sub.keys.auth);
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const ephPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const info1 = new Uint8Array([].concat(Array.from(enc.encode('WebPush: info\u0000')), Array.from(uaPub), Array.from(ephPub)));
+  const k1 = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits']);
+  const ikm = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: auth, info: info1 }, k1, 256));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const k2 = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const cek = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: salt, info: enc.encode('Content-Encoding: aes128gcm\u0000') }, k2, 128));
+  const nonce = new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: salt, info: enc.encode('Content-Encoding: nonce\u0000') }, k2, 96));
+  const pt = new Uint8Array([].concat(Array.from(enc.encode(text)), [2]));
+  const ck = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, ck, pt));
+  return new Uint8Array([].concat(Array.from(salt), [0, 0, 0x10, 0], [65], Array.from(ephPub), Array.from(ct)));
+}
+async function sendPush(env, sub, title, bodyText, url) {
+  const jwt = await vapidSign(env, new URL(sub.endpoint).origin);
+  if (!jwt) return { ok: false, status: 0, reason: 'no_vapid' };
+  const payload = JSON.stringify({ title: title, body: bodyText, url: url || './' });
+  const bytes = await encryptPush(sub, payload);
+  try {
+    const r = await fetch(sub.endpoint, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'vapid t=' + jwt + ', k=' + env.VAPID_PUBLIC,
+        'Content-Encoding': 'aes128gcm',
+        'Content-Type': 'application/octet-stream',
+        'TTL': String(PUSH_TTL),
+        'Urgency': 'normal'
+      },
+      body: bytes
+    });
+    return { ok: r.ok || r.status === 201, status: r.status };
+  } catch (e) { return { ok: false, status: 0, reason: String((e && e.message) || e).slice(0, 120) }; }
+}
+async function pushIndex(env) {
+  try { return JSON.parse((await env.USERS_KV.get('push:all')) || '[]') || []; } catch (e) { return []; }
+}
+async function pushIndexSave(env, list) {
+  try { await env.USERS_KV.put('push:all', JSON.stringify(Array.from(new Set(list)).slice(0, 5000))); } catch (e) {}
+}
+async function pushReminders(env) {
+  if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return { sent: 0, reason: 'no_vapid' };
+  if (new Date().getUTCHours() !== PUSH_HOUR_UTC) return { sent: 0, reason: 'not_hour' };
+  const k = bk(env) || env.USERS_KV;
+  const flag = 'pushsent:' + today();
+  try { if (k && (await k.get(flag))) return { sent: 0, reason: 'done' }; } catch (e) {}
+  const list = await pushIndex(env);
+  let sent = 0; const dead = [];
+  for (const u of list) {
+    let rec = null;
+    try { rec = JSON.parse((await env.USERS_KV.get('push:' + u)) || 'null'); } catch (e) { rec = null; }
+    if (!rec || !rec.sub || !rec.sub.endpoint) { dead.push(u); continue; }
+    const r = await sendPush(env, rec.sub, 'تمرين 💪', 'لسه فاضل تمرينك النهاردة — افتح التطبيق وابدأ.', './');
+    if (r.ok) sent++;
+    else if (r.status === 404 || r.status === 410) dead.push(u);
+  }
+  if (dead.length) await pushIndexSave(env, list.filter((x) => dead.indexOf(x) === -1));
+  try { if (k) await k.put(flag, '1', { expirationTtl: 172800 }); } catch (e) {}
+  return { sent: sent, dead: dead.length };
+}
+
 /* عدّاد يومي إجمالي في KV */
 async function bumpGlobal(env) {
   if (!env.RATE_KV) return { ok: true, used: 0 };
@@ -175,7 +293,8 @@ async function bumpIp(env, ip) {
 
 async function oneCall(key, model, image, mode, promptText, timeoutMs) {
   const P = promptText || PROMPT;
-  const parts = [{ text: P }, { inlineData: { mimeType: 'image/jpeg', data: image } }];
+  const imgs = Array.isArray(image) ? image : [image];
+  const parts = [{ text: P }].concat(imgs.map((im) => ({ inlineData: { mimeType: 'image/jpeg', data: im } })));
   let url, headers, payload;
   if (mode === 'openai') {
     url = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
@@ -184,10 +303,7 @@ async function oneCall(key, model, image, mode, promptText, timeoutMs) {
       model: model,
       messages: [{
         role: 'user',
-        content: [
-          { type: 'text', text: PROMPT },
-          { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + image } }
-        ]
+        content: [{ type: 'text', text: P }].concat(imgs.map((im) => ({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + im } })))
       }]
     };
   } else {
@@ -637,7 +753,8 @@ async function handleAuth(request, env, url, cors, origin) {
   let body = {};
   if (request.method === 'POST') {
     const declared = parseInt(request.headers.get('Content-Length') || '0', 10) || 0;
-    if (declared > API_BODY_MAX) return json({ error: 'too_large' }, 413, cors);
+    const bodyCap = path === '/api/form-video' ? 2400000 : API_BODY_MAX;
+    if (declared > bodyCap) return json({ error: 'too_large' }, 413, cors);
     try { body = (await request.json()) || {}; } catch (e) { return json({ error: 'bad_json' }, 400, cors); }
   }
 
@@ -893,6 +1010,18 @@ async function handleAuth(request, env, url, cors, origin) {
     return json({ ok: true, user: publicUser(sess.user) }, 200, cors);
   }
 
+const VIDEO_PROMPT = [
+  'انت مدرب جيم محترف. اللي جاي ٤–٦ لقطات من فيديو واحد لنفس المجموعة (بداية الحركة، نصها، وآخرها).',
+  'حلّل الأداء على مدار الحركة مش لقطة واحدة: المسار، الثبات، المدى، وسرعة النزول والطلوع.',
+  'لو اللقطات مش واضحة أو مش فيها تمرين، قول كده بصراحة.',
+  'رد بـJSON فقط بدون أي كلام تاني وبدون ```، بالشكل ده:',
+  '{"exercise":"اسم التمرين لو باين","verdict":"سليم|فيه أخطاء|مش واضح","score":0-100,',
+  '"good":["حاجة صح"],"fix":["تصحيح عملي قصير"],"cue":"نصيحة واحدة يفتكرها",',
+  '"tempo":"ملاحظة عن سرعة الحركة لو باين"}',
+  'التصحيحات عن الجسم: الضهر، الركبة، الكوع، المدى، ثبات الكتف، سرعة النزول.',
+  'اتكلم بالمصري وباختصار شديد.'
+].join('\n');
+
 const FORM_PROMPT = [
   'انت مدرب جيم محترف بتبص على صورة أو لقطة من فيديو لواحد بيعمل تمرين.',
   'لو الصورة مش واضحة أو مش فيها تمرين، قول كده بصراحة.',
@@ -988,6 +1117,99 @@ const FORM_PROMPT = [
     }
     const st = (last.status >= 400 && last.status < 600) ? last.status : 502;
     return json({ error: 'gemini_failed', status: last.status, detail: last.detail }, st, cors);
+  }
+
+  if (path === '/api/video-quota') {
+    if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, cors);
+    const sess = await sessionUser(env, request);
+    if (!sess) return json({ error: 'auth' }, 401, cors);
+    const used = await videoUsed(env, sess.user.u);
+    return json({ ok: true, limit: VIDEO_PER_USER_DAY, used: used, left: Math.max(0, VIDEO_PER_USER_DAY - used) }, 200, cors);
+  }
+
+  if (path === '/api/form-video') {
+    if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+    const sess = await sessionUser(env, request);
+    if (!sess) return json({ error: 'auth' }, 401, cors);
+    if ((sess.user.tier || 'free') !== 'premium') return json({ error: 'premium' }, 403, cors);
+    const frames = (Array.isArray(body.frames) ? body.frames : [])
+      .map((f) => String(f || '').replace(/^data:[^,]*,/, '').replace(/\s+/g, ''))
+      .filter(Boolean).slice(0, VIDEO_MAX_FRAMES);
+    if (frames.length < 2) return json({ error: 'no_frames' }, 400, cors);
+    let total = 0;
+    for (const f of frames) total += f.length;
+    if (total > 2200000) return json({ error: 'too_large' }, 413, cors);
+    const key = env.GEMINI_KEY;
+    if (!key) return json({ error: 'no_key' }, 503, cors);
+    const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+    const caps = await capState(env, ip);
+    if (caps.totalBlocked) return json({ error: 'daily_cap', limit: DAILY_TOTAL_CAP, used: caps.total }, 429, cors);
+    if (caps.ipBlocked) return json({ error: 'ip_cap', limit: PER_IP_PER_DAY, used: caps.ip }, 429, cors);
+    const slot = await videoTake(env, sess.user.u);
+    if (!slot.ok) return json({ error: 'video_cap', limit: VIDEO_PER_USER_DAY, left: 0 }, 429, cors);
+    const exName = String(body.exercise || '').slice(0, 80);
+    const prompt = VIDEO_PROMPT + (exName ? '\nالتمرين المفروض: ' + exName : '');
+    let last = { ok: false, status: 502, detail: 'no model tried' };
+    const startedAt = Date.now();
+    for (const model of MODELS) {
+      if (Date.now() - startedAt > 80000) break;
+      const out = await callGemini(key, model, frames, prompt, 30000);
+      if (out.ok) {
+        await countUse(env, ip);
+        return json({ ok: true, model: model, provider: 'google', text: onlyJson(out.text), limit: VIDEO_PER_USER_DAY, left: slot.left }, 200, cors);
+      }
+      last = out;
+    }
+    await videoBack(env, sess.user.u);
+    const st = (last.status >= 400 && last.status < 600) ? last.status : 502;
+    return json({ error: 'gemini_failed', status: last.status, detail: last.detail, left: slot.left + 1 }, st, cors);
+  }
+
+  if (path === '/api/push/subscribe') {
+    if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+    const sess = await sessionUser(env, request);
+    if (!sess) return json({ error: 'auth' }, 401, cors);
+    const sub = body.subscription || {};
+    if (!sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) return json({ error: 'bad_sub' }, 400, cors);
+    const rec = { sub: { endpoint: String(sub.endpoint).slice(0, 900), keys: { p256dh: String(sub.keys.p256dh).slice(0, 200), auth: String(sub.keys.auth).slice(0, 60) } }, at: Date.now(), ua: String(request.headers.get('User-Agent') || '').slice(0, 160) };
+    try { await env.USERS_KV.put('push:' + sess.user.u, JSON.stringify(rec)); } catch (e) { return json({ error: 'store' }, 503, cors); }
+    const list = await pushIndex(env);
+    if (list.indexOf(sess.user.u) === -1) { list.push(sess.user.u); await pushIndexSave(env, list); }
+    return json({ ok: true }, 200, cors);
+  }
+
+  if (path === '/api/push/unsubscribe') {
+    if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+    const sess = await sessionUser(env, request);
+    if (!sess) return json({ error: 'auth' }, 401, cors);
+    try { await env.USERS_KV.delete('push:' + sess.user.u); } catch (e) {}
+    const list = await pushIndex(env);
+    await pushIndexSave(env, list.filter((x) => x !== sess.user.u));
+    return json({ ok: true }, 200, cors);
+  }
+
+  if (path === '/api/push/status') {
+    if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, cors);
+    const sess = await sessionUser(env, request);
+    if (!sess) return json({ error: 'auth' }, 401, cors);
+    let has = false;
+    try { has = !!(await env.USERS_KV.get('push:' + sess.user.u)); } catch (e) {}
+    return json({ ok: true, subscribed: has, ready: !!(env.VAPID_PRIVATE && env.VAPID_PUBLIC), key: env.VAPID_PUBLIC || '' }, 200, cors);
+  }
+
+  if (path === '/api/push/test') {
+    if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, cors);
+    const sess = await sessionUser(env, request);
+    if (!sess) return json({ error: 'auth' }, 401, cors);
+    let rec = null;
+    try { rec = JSON.parse((await env.USERS_KV.get('push:' + sess.user.u)) || 'null'); } catch (e) { rec = null; }
+    if (!rec || !rec.sub) return json({ error: 'not_subscribed' }, 400, cors);
+    const r = await sendPush(env, rec.sub, 'تمرين 💪', 'الإشعارات شغالة — ده اختبار من التطبيق.', './');
+    if (!r.ok && (r.status === 404 || r.status === 410)) {
+      try { await env.USERS_KV.delete('push:' + sess.user.u); } catch (e) {}
+      return json({ error: 'gone', status: r.status }, 410, cors);
+    }
+    return json({ ok: !!r.ok, status: r.status || 0 }, r.ok ? 200 : 502, cors);
   }
 
   if (path === '/api/anatomy-ticket') {
@@ -1585,7 +1807,8 @@ export default {
             if (!have && hour >= 1) await runBackup(env, 'cron');
           }
         } catch (e) {}
-        return monitorOnce(env);
+        await monitorOnce(env);
+        try { await pushReminders(env); } catch (e) {}
       })());
     }
     return wait(runBackup(env, 'cron'));

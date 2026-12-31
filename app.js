@@ -1294,7 +1294,8 @@ function viewWorkout() {
       media +
       (ex.tip ? '<p class="ex-tip">' + esc(ex.tip) + '</p>' : '') +
       '<div class="sets">' + pills + '</div>' +
-      '<button class="ex-form" data-action="form-check" data-n="' + esc(ex.n) + '">📷 صحّح أداءك</button></div>';
+      '<div class="ex-forms"><button class="ex-form" data-action="form-check" data-n="' + esc(ex.n) + '">📷 صورة</button>' +
+      '<button class="ex-form ex-form-vid" data-action="form-video" data-n="' + esc(ex.n) + '">🎥 فيديو</button></div></div>';
   }).join('');
 
   return '<section class="section">' +
@@ -1819,6 +1820,203 @@ async function runFormCheck(file) {
     '<button class="btn ghost block" data-action="form-again" data-n="' + esc(formEx) + '">صورة تانية</button>' +
     '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
   );
+}
+
+/* ------------------------- تصحيح الأداء بالفيديو ------------------------- */
+function pickFormVideo(ex) {
+  formEx = ex || '';
+  let inp = el('formVideoInput');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'video/*';
+    inp.id = 'formVideoInput';
+    inp.setAttribute('aria-hidden', 'true');
+    inp.style.display = 'none';
+    inp.addEventListener('change', () => {
+      const f = inp.files && inp.files[0];
+      inp.value = '';
+      if (f) runFormVideo(f);
+    });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+function seekTo(v, t) {
+  return new Promise((res) => {
+    let done = false;
+    const fin = () => { if (done) return; done = true; v.removeEventListener('seeked', fin); res(); };
+    v.addEventListener('seeked', fin);
+    setTimeout(fin, 2500);
+    try { v.currentTime = t; } catch (e) { fin(); }
+  });
+}
+async function grabFrames(file, count) {
+  const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('playsinline', '');
+  v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0';
+  document.body.appendChild(v);
+  try {
+    await new Promise((res) => {
+      let done = false;
+      const fin = () => { if (done) return; done = true; res(); };
+      v.onloadeddata = fin; v.oncanplay = fin; v.onerror = fin;
+      setTimeout(fin, 7000);
+    });
+    const dur = isFinite(v.duration) && v.duration > 0.2 ? v.duration : 0;
+    const n = Math.min(count || 5, 6);
+    const times = [];
+    if (dur) {
+      for (let i = 0; i < n; i++) {
+        const t = dur * (0.12 + (0.76 * i) / (n - 1));
+        times.push(Math.min(dur - 0.05, Math.max(0.05, t)));
+      }
+    } else { times.push(0.1); }
+    const canvas = document.createElement('canvas');
+    const out = [];
+    for (const t of times) {
+      await seekTo(v, t);
+      const w = v.videoWidth || 480, h = v.videoHeight || 480;
+      const scale = Math.min(1, 480 / Math.max(w, h));
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) break;
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const data = canvas.toDataURL('image/jpeg', 0.62);
+      const b64 = String(data).split(',')[1] || '';
+      if (b64) out.push(b64);
+    }
+    return out;
+  } finally {
+    try { v.pause(); } catch (e) {}
+    try { document.body.removeChild(v); } catch (e) {}
+    URL.revokeObjectURL(url);
+  }
+}
+async function runFormVideo(file) {
+  if (file && file.size > 80 * 1024 * 1024) { toast('الفيديو كبير — خليه أقصر من دقيقة'); return; }
+  openSheet('<h3>بنجهّز الفيديو…</h3><p class="sub">بناخد ٥ لقطات من الحركة ونحللها. من ١٥ لـ ٤٥ ثانية.</p>');
+  let frames = [];
+  try { frames = await grabFrames(file, 5); } catch (e) { frames = []; }
+  if (frames.length < 2) {
+    openSheet('<h3>مقدرتش أقرا الفيديو</h3><p class="sub">جرّب فيديو أقصر (١٠–٣٠ ثانية) أو من زاوية أوضح.</p>' +
+      '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+    return;
+  }
+  let parsed = null, errText = '', left = null;
+  try {
+    const res = await fetchWithTimeout(aiProxy() + '/api/form-video', {
+      method: 'POST',
+      headers: apiHeaders(),
+      body: JSON.stringify({ frames: frames, exercise: formEx })
+    }, 120000);
+    const j = await res.json().catch(() => null);
+    if (!res.ok) {
+      errText = j && j.error === 'premium' ? 'تصحيح الأداء متاح مع بريميم.' :
+        j && j.error === 'video_cap' ? 'خلصت الـ٣ تحليلات بتوع النهاردة — جرّب تاني بكرة.' :
+        j && j.error === 'daily_cap' ? 'وصلنا حد التحليل النهاردة — جرّب بكرة.' :
+        j && j.error === 'ip_cap' ? 'وصلت حد التحليل النهاردة — جرّب بكرة.' :
+        j && j.status === 504 ? 'الموديل بطيء دلوقتي — جرّب تاني بعد شوية.' :
+        j && j.error === 'no_frames' ? 'مقدرتش أطلع لقطات واضحة من الفيديو.' :
+        'التحليل مشي غلط، جرّب تاني.';
+    } else {
+      parsed = parseJsonLoose(j && j.text);
+      left = j && typeof j.left === 'number' ? j.left : null;
+      if (!parsed) errText = 'مقدرتش أقرا الرد، جرّب فيديو أوضح.';
+    }
+  } catch (e) {
+    errText = 'التحليل خد وقت أطول من المسموح — جرّب فيديو أقصر.';
+  }
+  if (!parsed) {
+    openSheet('<h3>مش عارف أحلل الفيديو</h3><p class="sub">' + esc(errText) + '</p>' +
+      '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+    return;
+  }
+  const v = String(parsed.verdict || '');
+  const cls = v.indexOf('سليم') > -1 ? 'up' : v.indexOf('أخطاء') > -1 ? 'down' : 'same';
+  const good = (parsed.good || []).map((x) => '<li>' + esc(x) + '</li>').join('');
+  const fix = (parsed.fix || []).map((x) => '<li>' + esc(x) + '</li>').join('');
+  openSheet(
+    '<h3>تصحيح الأداء بالفيديو</h3>' +
+    '<div class="form-verdict"><span class="delta ' + cls + '">' + esc(v || 'مش واضح') + '</span>' +
+      (parsed.exercise ? '<span class="form-ex">' + esc(parsed.exercise) + '</span>' : '') + '</div>' +
+    (good ? '<p class="form-h">صح كده:</p><ul class="form-list ok">' + good + '</ul>' : '') +
+    (fix ? '<p class="form-h">ظبّط دي:</p><ul class="form-list bad">' + fix + '</ul>' : '') +
+    (parsed.tempo ? '<p class="form-h">سرعة الحركة:</p><p class="sub">' + esc(parsed.tempo) + '</p>' : '') +
+    (parsed.cue ? '<div class="form-cue">💡 ' + esc(parsed.cue) + '</div>' : '') +
+    (left !== null ? '<p class="sub" style="text-align:center;margin-top:8px">فاضل ' + num(left) + ' من ٣ تحليلات فيديو النهاردة</p>' : '') +
+    '<div style="height:10px"></div>' +
+    '<button class="btn ghost block" data-action="form-video-again" data-n="' + esc(formEx) + '">فيديو تاني</button>' +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>'
+  );
+}
+
+/* ------------------------- الإشعارات (Web Push) ------------------------- */
+const VAPID_PUBLIC = 'BA_RhSCdy_9xorUQ6wOrzlqBM3BSkHWT-SAfG3rosEawK2pB92-ZFEaMLX3t8LkYOb3yBsNTUDoRh0W-ibvMpNc';
+const IOS_NOTE = 'على الآيفون الإشعارات بتشتغل بس بعد ما تضيف التطبيق للشاشة الرئيسية: اضغط زر المشاركة ⬆️ في سفاري ← «إضافة إلى الشاشة الرئيسية»، وبعدها افتح التطبيق من الأيقونة الجديدة وفعّل الإشعارات من هنا.';
+function urlB64ToBytes(b64) {
+  const s = String(b64).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '='.repeat((4 - (s.length % 4)) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function isStandalone() { return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function pushSupported() { return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+async function swReg() {
+  try { return await navigator.serviceWorker.ready; } catch (e) { return null; }
+}
+async function pushSubscribed() {
+  const reg = await swReg();
+  if (!reg) return false;
+  try { return !!(await reg.pushManager.getSubscription()); } catch (e) { return false; }
+}
+async function enablePush() {
+  if (!pushSupported()) { toast('المتصفح ده مش بيدعم الإشعارات'); return false; }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('الإشعارات مقفولة من إعدادات المتصفح'); return false; }
+  const reg = await swReg();
+  if (!reg) { toast('مش عارف أشغل الإشعارات دلوقتي'); return false; }
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToBytes(VAPID_PUBLIC) });
+  }
+  await apiCall('/api/push/subscribe', { method: 'POST', body: JSON.stringify({ subscription: sub.toJSON ? sub.toJSON() : sub }) });
+  return true;
+}
+async function disablePush() {
+  const reg = await swReg();
+  if (reg) {
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { try { await sub.unsubscribe(); } catch (e) {} }
+  }
+  try { await apiCall('/api/push/unsubscribe', { method: 'POST', body: '{}' }); } catch (e) {}
+  return true;
+}
+async function openNotifSheet() {
+  const supported = pushSupported();
+  const ios = isIOS();
+  const stand = isStandalone();
+  let on = supported ? await pushSubscribed() : false;
+  const head = '<h3>الإشعارات</h3>';
+  if (!supported) {
+    openSheet(head + '<p class="sub">' + (ios ? IOS_NOTE : 'المتصفح اللي بتستخدمه مش بيدعم الإشعارات. جرّب كروم أو سفاري.') + '</p>' +
+      '<button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
+    return;
+  }
+  openSheet(head +
+    '<p class="sub">هنبعتلك تنبيه واحد في اليوم لو لسه ما تمرنتش. من غير إعلانات.</p>' +
+    (ios && !stand ? '<div class="form-cue">📱 ' + esc(IOS_NOTE) + '</div>' : '') +
+    '<div style="height:10px"></div>' +
+    (on
+      ? '<button class="btn primary block" data-action="notif-test">جرّب إشعار دلوقتي</button><div style="height:10px"></div>' +
+        '<button class="btn ghost block" data-action="notif-off">اقفل الإشعارات</button>'
+      : '<button class="btn primary block" data-action="notif-on">شغّل الإشعارات</button>') +
+    '<div style="height:10px"></div><button class="btn ghost block" data-action="close-sheet">إغلاق</button>');
 }
 
 /* ------------------------- طلبات الاشتراك ------------------------- */
@@ -3100,6 +3298,7 @@ function openAccountSheet() {
       ((session() || {}).owner ? acctRow({ action: 'open-dashboard', title: 'لوحة التحكم', sub: 'المستخدمين والاشتراكات والفلوس' }) : '') +
       ((session() || {}).owner ? acctRow({ action: 'open-requests', title: 'طلبات الاشتراك', sub: 'موافقة على طلبات الدفع' }) : '') +
       acctRow({ action: 'open-remind', title: 'تذكير التمرين', sub: (remind().on ? DAY_SHORT.filter((d, i) => remind().days.indexOf(i) > -1).join(' · ') + ' — ' + remind().time : 'مطفي') }) +
+      acctRow({ action: 'open-notif', title: 'الإشعارات على التليفون', sub: (isIOS() && !isStandalone() ? 'على الآيفون: ضيف التطبيق للشاشة الرئيسية الأول' : 'تنبيه يومي لو لسه ما تمرنتش') }) +
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
       acctRow({ action: 'open-req-status', title: 'حالة طلب الاشتراك', sub: 'تابع طلبك برقم الطلب' }) +
@@ -3503,6 +3702,28 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a === 'form-again') { pickFormFile(t.dataset.n); return; }
+  if (a === 'form-video') {
+    if (!isPremium()) { openPremiumRequired('تصحيح الأداء بالفيديو'); return; }
+    pickFormVideo(t.dataset.n);
+    return;
+  }
+  if (a === 'form-video-again') { pickFormVideo(t.dataset.n); return; }
+  if (a === 'open-notif') { openNotifSheet(); return; }
+  if (a === 'notif-on') {
+    enablePush().then((ok) => { toast(ok ? 'الإشعارات اتفعّلت ✓' : 'مقدرتش أفعّل الإشعارات'); openNotifSheet(); }).catch(() => toast('مش عارف أفعّل الإشعارات دلوقتي'));
+    return;
+  }
+  if (a === 'notif-off') {
+    disablePush().then(() => { toast('الإشعارات اتقفلت'); openNotifSheet(); }).catch(() => toast('حصلت مشكلة'));
+    return;
+  }
+  if (a === 'notif-test') {
+    toast('بنبعت إشعار تجريبي…');
+    apiCall('/api/push/test', { method: 'POST', body: '{}' })
+      .then((r) => toast(r && r.ok ? 'الإشعار اتبعت — استنى ثانية' : 'مش عارف أبعت الإشعار دلوقتي'))
+      .catch(() => toast('مش عارف أبعت الإشعار دلوقتي'));
+    return;
+  }
   if (a === 'open-requests') { openRequestsSheet(); return; }
   if (a === 'req-approve') {
     const id = t.dataset.id;

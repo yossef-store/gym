@@ -1,7 +1,7 @@
 /* تمرين — service worker
    التطبيق بيتخزن على التلفون أول مرة، وبعدها يفتح من غير نت.
    الترتيب: نجرب النت الأول (عشان أي تحديث يوصلك على طول)، ولو مفيش نت نفتح من الكاش. */
-const CACHE = 'tamreen-v99';
+const CACHE = 'tamreen-v101';
 const ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,33 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = { title: 'تمرين 💪', body: 'لسه فاضل تمرينك النهاردة.', url: './' };
+  try { if (event.data) data = Object.assign(data, event.data.json()); } catch (e) {}
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'تمرين 💪', {
+      body: data.body || '',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      dir: 'rtl',
+      lang: 'ar',
+      tag: 'tamreen-daily',
+      data: { url: data.url || './' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if (c.url.indexOf(self.registration.scope) === 0) { try { c.focus(); } catch (e) {} return; } }
+      return self.clients.openWindow(target);
+    })
   );
 });
 
