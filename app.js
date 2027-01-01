@@ -3302,7 +3302,7 @@ function openAccountSheet() {
       acctRow({ action: 'open-muscles', title: 'تشريح التمرين', sub: 'عضلات الجسم وتمارينها', locked: !on }) +
       acctRow({ action: 'open-ai', title: 'تحليل الأكل بالـAI', sub: 'صورة الأكل تتقرا سعرات وبروتين', locked: !on }) +
       acctRow({ action: 'open-req-status', title: 'حالة طلب الاشتراك', sub: 'تابع طلبك برقم الطلب' }) +
-      acctRow({ action: 'open-wa', title: 'كلّمنا على واتساب', sub: 'سؤال أو مشكلة أو تفعيل اشتراك' }) +
+      acctRow({ action: 'open-wa', title: 'كلّمنا على واتساب', sub: 'سؤال أو مشكلة أو تفعيل اشتراك · ' + waPhoneText() }) +
       acctRow({ action: 'open-privacy', title: 'سياسة الخصوصية', sub: 'بياناتك بتتخزن فين وإزاي بتتحمي' }) +
     '</div>' +
     '<button class="btn ghost block" data-action="logout">تسجيل خروج</button>' +
@@ -3350,6 +3350,7 @@ function openPaySteps(planId) {
       '<div class="ps"><i>3</i><div><b>ابعت الطلب تحت</b><span>اكتب الرقم اللي حوّلت منه ورقم العملية، وهنراجع ونفعّل الاشتراك خلال ٢٤ ساعة، وتقدر تتابع حالته برقم الطلب اللي هيظهرلك.</span></div></div>' +
     '</div>' +
     '<p class="note" style="margin:-2px 0 12px">مدة الاشتراك: ' + esc(p.name) + ' — ' + esc(p.note) + '.</p>' +
+    '<p class="note" style="margin:-6px 0 12px">مشكلة في التحويل أو سؤال؟ كلّمنا على واتساب ' + waNumLink() + '</p>' +
     '<div class="field"><label>الرقم اللي حوّلت منه</label><input id="rPhone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx"></div>' +
     '<div class="field"><label>رقم عملية التحويل</label><input id="rTxn" type="text" dir="ltr" inputmode="numeric" placeholder="من رسالة فودافون كاش"></div>' +
     '<div class="field"><label>ملاحظة (اختياري)</label><input id="rNote" type="text" placeholder="أي تفاصيل تحب تضيفها"></div>' +
@@ -3396,6 +3397,20 @@ function paintReqStatus(rec) {
     '<div class="kv"><span>الحالة</span><b>' + esc(label) + '</b></div>' +
     '<div class="kv"><span>وقت الطلب</span><b>' + esc(agoText(rec.ts)) + '</b></div></div>';
 }
+function waHref() {
+  const n = (typeof WHATSAPP_NUMBER !== 'undefined' ? String(WHATSAPP_NUMBER) : '').replace(/[^0-9]/g, '');
+  return n ? 'https://wa.me/' + n : '';
+}
+function waPhoneText() {
+  if (typeof WHATSAPP_DISPLAY !== 'undefined' && WHATSAPP_DISPLAY) return String(WHATSAPP_DISPLAY);
+  return (typeof WHATSAPP_NUMBER !== 'undefined' ? String(WHATSAPP_NUMBER) : '');
+}
+function waNumLink() {
+  const href = waHref();
+  const num = waPhoneText();
+  if (!href || !num) return '';
+  return '<a class="link wa-num" href="' + href + '" target="_blank" rel="noopener" dir="ltr">' + esc(num) + '</a>';
+}
 function waOpen() {
   const n = (typeof WHATSAPP_NUMBER !== 'undefined' ? String(WHATSAPP_NUMBER) : '').replace(/[^0-9]/g, '');
   if (!n) { toast('رقم الواتساب لسه مش متظبط — قريب'); return; }
@@ -3431,6 +3446,7 @@ function openPremiumRequired(feature) {
     '<button class="btn primary block" data-action="open-premium-form">شوف الطرق</button>' +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="open-wa">كلّمنا على واتساب</button>' +
+    (waHref() ? '<p class="note" style="text-align:center;margin:8px 0 0">واتساب: ' + waNumLink() + '</p>' : '') +
     '<div style="height:10px"></div>' +
     '<button class="btn ghost block" data-action="close-sheet">مش دلوقتي</button>'
   );

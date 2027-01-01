@@ -101,9 +101,10 @@ const FOOD_CATS = ['الكل', 'مصري', 'أكل بره', 'بروتين', 'ن�
 /* رقم فودافون كاش اللي المشتركين بيحوّلوا عليه — يتغير من السطر ده بس */
 const VODAFONE_CASH = '01042560763';
 /* اسم صاحب المحفظة — مكان مؤقت لحد ما يوسف يبعت الاسم الرسمي */
-const VODAFONE_NAME = 'يوسف';
+const VODAFONE_NAME = 'يوسف الحناوي';
 /* رقم واتساب الدعم — فاضي لحد ما يوسف يبعت الرقم؛ الزر بيقول إنه لسه مش متظبط */
-const WHATSAPP_NUMBER = '';
+const WHATSAPP_NUMBER = '201093864845';
+const WHATSAPP_DISPLAY = '01093864845';
 const CURRENCY = 'ج.م';
 const PLANS = [
   { id: 'm1', name: 'شهري',   price: 50,  per: 'في الشهر',  was: 99, note: 'عرض إطلاق لأول ١٠٠ مشترك بس' },
